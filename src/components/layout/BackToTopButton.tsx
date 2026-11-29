@@ -1,25 +1,23 @@
 /**
- * Floating action button that returns the viewport to the top after scrolling.
+ * Floating button that returns the viewport to the top after scrolling.
  *
  * @packageDocumentation
  */
 "use client"
 
 import { useEffect, useState } from "react"
-import { usePathname } from "next/navigation"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp"
 
 /**
- * Shows a back-to-top button after the user has scrolled down the page.
+ * Shows a subtle back-to-top button after scrolling down the page.
  */
 export function BackToTopButton() {
   const [isVisible, setIsVisible] = useState(false)
-  const pathname = usePathname()
 
   useEffect(() => {
     const updateVisibility = () => {
-      setIsVisible(window.scrollY > 400)
+      setIsVisible(window.scrollY > 500)
     }
 
     updateVisibility()
@@ -27,15 +25,12 @@ export function BackToTopButton() {
     return () => window.removeEventListener("scroll", updateVisibility)
   }, [])
 
-  const isDetailPage = /^\/(movies|series|books|recipes)\/[^/]+/.test(pathname)
-
   return (
     <VaultTooltip label="Back to top" enabled={isVisible} placement="left">
       <button
+        type="button"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className={`fixed ${
-          isDetailPage ? "right-5 bottom-5" : "right-4 bottom-18 sm:right-6 sm:bottom-23"
-        } border-primary/25 bg-surface-elevated/95 text-primary hover:text-accent hover:border-primary/40 z-50 flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border shadow-lg backdrop-blur-md transition-all active:scale-95 sm:h-9 sm:w-9 ${
+        className={`border-border bg-surface/95 text-muted hover:text-foreground hover:border-primary/40 fixed right-5 bottom-5 z-40 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border shadow-md backdrop-blur-md transition-all active:scale-95 ${
           isVisible
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none translate-y-2 opacity-0"

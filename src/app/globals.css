@@ -12,9 +12,9 @@
   --font-sans: var(--font-geist-sans), "Inter", system-ui, sans-serif;
   --font-display: var(--font-bricolage), "Bricolage Grotesque", sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
-  --font-handwriting: var(--font-handwriting), "Caveat", cursive;
+  --font-handwriting: var(--font-caveat), "Caveat", cursive;
 
-  /* --- Violet / Lilac Spectrum (Primary) --- */
+  /* --- Violet Spectrum (Primary Brand Palette) --- */
   --color-violet-50: #f5f0ff;
   --color-violet-100: #ede0ff;
   --color-violet-200: #dbbfff;
@@ -27,61 +27,22 @@
   --color-violet-900: #430e8c;
   --color-violet-950: #2a0660;
 
-  /* --- Purple Spectrum (Aliased to Vault Violet/Purple Palette) --- */
-  --color-purple-50: #f5f0ff;
-  --color-purple-100: #ede0ff;
-  --color-purple-200: #dbbfff;
-  --color-purple-300: #c89aff;
-  --color-purple-400: #b470ff;
-  --color-purple-500: #9d4dff;
-  --color-purple-600: #8230f0;
-  --color-purple-700: #6b19d4;
-  --color-purple-800: #5713b0;
-  --color-purple-900: #430e8c;
-  --color-purple-950: #2a0660;
-  --color-purple: var(--color-primary);
-
-  /* --- Lunar / Night Tones (Secondary) --- */
-  --color-lunar-50: #f8f6ff;
-  --color-lunar-100: #f0ecff;
-  --color-lunar-200: #e2d9ff;
-  --color-lunar-300: #c8bcf5;
-  --color-lunar-400: #9d8cd9;
-  --color-lunar-500: #7a6bb5;
-  --color-lunar-600: #5e5190;
-  --color-lunar-700: #463b70;
-  --color-lunar-800: #302850;
-  --color-lunar-900: #13111c;
-  --color-lunar-950: #0a0910;
-
-  /* --- Blossom / Rose Accents --- */
-  --color-blossom-100: #ffe4f0;
-  --color-blossom-200: #ffcce3;
-  --color-blossom-300: #ff99c7;
-  --color-blossom-400: #ff70ae;
-  --color-blossom-500: #f04e96;
-
-  /* --- Starlight / Gold Accents --- */
-  --color-starlight-200: #fef3c7;
-  --color-starlight-400: #ffd966;
-  --color-starlight-500: #ffcc33;
-  --color-starlight-600: #d97706;
-
   /* --- Semantic Color Aliases --- */
-  --color-background: var(--theme-background, #0a0910);
-  --color-surface: var(--theme-surface, #13111c);
-  --color-surface-hover: var(--theme-surface-hover, #1a1726);
-  --color-surface-elevated: var(--theme-surface-elevated, #181524);
-  --color-border: var(--theme-border, rgba(180, 112, 255, 0.18));
-  --color-border-subtle: var(--theme-border-subtle, rgba(180, 112, 255, 0.1));
-  --color-border-hover: var(--theme-border-hover, rgba(180, 112, 255, 0.5));
+  --color-background: var(--theme-background, #0b0a10);
+  --color-surface: var(--theme-surface, #13111a);
+  --color-surface-hover: var(--theme-surface-hover, #1b1825);
+  --color-surface-elevated: var(--theme-surface-elevated, #171520);
+  --color-border: var(--theme-border, rgba(255, 255, 255, 0.1));
+  --color-border-subtle: var(--theme-border-subtle, rgba(255, 255, 255, 0.06));
+  --color-border-hover: var(--theme-border-hover, rgba(180, 112, 255, 0.45));
   --color-primary: var(--theme-primary, #b470ff);
   --color-primary-fg: #ffffff;
   --color-primary-hover: var(--theme-primary-hover, #c89aff);
-  --color-foreground: var(--theme-foreground, #ede0ff);
-  --color-muted: var(--theme-muted, #dbbfff);
+  --color-heading: var(--theme-heading, #f5f3fa);
+  --color-foreground: var(--theme-foreground, #e8e4f0);
+  --color-muted: var(--theme-muted, #9e96b0);
   --color-accent: var(--theme-accent, #d8b4fe);
-  --color-accent-foreground: var(--theme-accent-fg, #0a0910);
+  --color-accent-foreground: var(--theme-accent-fg, #0b0a10);
   --color-secondary: var(--theme-secondary, #34d399);
 
   /* --- Distribution Chart Theme Aliases --- */
@@ -101,12 +62,10 @@
   /* --- Custom Box Shadows --- */
   --shadow-card: var(--theme-shadow-card);
   --shadow-card-hover: var(--theme-shadow-card-hover);
-  --shadow-glow-sm: 0 0 0 1px var(--theme-glow-sm);
-  --shadow-glow-md: 0 2px 10px 0 var(--theme-glow-md);
-  --shadow-glow-lg: 0 4px 20px 0 var(--theme-glow-lg);
 
   /* --- Animations --- */
-  --animate-fade-in: fadeIn 0.25s ease-out;
+  --animate-fade-in: fadeIn 0.2s ease-out;
+  --animate-skeleton: skeletonPulse 1.8s ease-in-out infinite;
   --animate-slide-up: slideUp 0.2s ease-out;
 
   @keyframes fadeIn {
@@ -115,6 +74,16 @@
     }
     to {
       opacity: 1;
+    }
+  }
+
+  @keyframes skeletonPulse {
+    0%,
+    100% {
+      opacity: 0.9;
+    }
+    50% {
+      opacity: 0.5;
     }
   }
 
@@ -139,39 +108,22 @@
   color-scheme: dark;
 
   /* Moonlit Violet Vault Dark Theme */
-  --theme-background: #0a0910;
-  --theme-surface: #13111c;
-  --theme-surface-hover: #1a1726;
-  --theme-surface-elevated: #181524;
-  --theme-border: rgba(180, 112, 255, 0.25);
-  --theme-border-subtle: rgba(180, 112, 255, 0.14);
-  --theme-border-hover: rgba(180, 112, 255, 0.5);
+  --theme-background: #0b0a10;
+  --theme-surface: #13111a;
+  --theme-surface-hover: #1b1825;
+  --theme-surface-elevated: #171520;
+  --theme-border: rgba(255, 255, 255, 0.1);
+  --theme-border-subtle: rgba(255, 255, 255, 0.06);
+  --theme-border-hover: rgba(180, 112, 255, 0.48);
   --theme-primary: #b470ff;
   --theme-primary-fg: #ffffff;
   --theme-primary-hover: #c89aff;
-  --theme-foreground: #ede0ff;
-  --theme-muted: #dbbfff;
+  --theme-heading: #f5f3fa;
+  --theme-foreground: #e8e4f0;
+  --theme-muted: #9e96b0;
   --theme-accent: #d8b4fe;
-  --theme-accent-fg: #0a0910;
+  --theme-accent-fg: #0b0a10;
   --theme-secondary: #34d399;
-  --theme-title-gradient: linear-gradient(135deg, #ede0ff 0%, #c89aff 50%, #b470ff 100%);
-
-  /* Direct CSS variables for explicit style bindings */
-  --color-background: #0a0910;
-  --color-surface: #13111c;
-  --color-surface-hover: #1a1726;
-  --color-surface-elevated: #181524;
-  --color-border: rgba(180, 112, 255, 0.25);
-  --color-border-subtle: rgba(180, 112, 255, 0.14);
-  --color-border-hover: rgba(180, 112, 255, 0.5);
-  --color-primary: #b470ff;
-  --color-primary-fg: #ffffff;
-  --color-primary-hover: #c89aff;
-  --color-foreground: #ede0ff;
-  --color-muted: #dbbfff;
-  --color-accent: #d8b4fe;
-  --color-accent-foreground: #0a0910;
-  --color-secondary: #34d399;
 
   /* --- Distribution Chart Theme Colors (Paper Craft Soft Dark) --- */
   --chart-violet-primary: #9d4dff;
@@ -181,68 +133,48 @@
   --chart-rose-blossom: #f472b6;
   --chart-lunar-slate: #7a6bb5;
 
-  /* --- Media Type & Library Distribution Colors (Paper Craft Soft Dark) --- */
-  --type-movie: #c084fc;
-  --type-series: #a5b4fc;
-  --type-book: #5eead4;
-  --type-recipe: #fde047;
-
-  /* --- Status Badges & Status Overview Colors (Paper Craft Soft Dark) --- */
-  --status-completed: #6ee7b7;
-  --status-in-progress: #f9a8d4;
-  --status-plan: #7dd3fc;
-  --status-on-hold: #c084fc;
-  --status-dropped: #fda4af;
-
-  --badge-movie-bg: rgba(192, 132, 252, 0.2);
+  /* --- Badge Tokens (Paper Craft Soft Dark) --- */
+  --badge-movie-bg: rgba(192, 132, 252, 0.16);
   --badge-movie-text: #c084fc;
-  --badge-movie-border: rgba(192, 132, 252, 0.35);
+  --badge-movie-border: rgba(192, 132, 252, 0.3);
 
-  --badge-series-bg: rgba(165, 180, 252, 0.2);
+  --badge-series-bg: rgba(165, 180, 252, 0.16);
   --badge-series-text: #a5b4fc;
-  --badge-series-border: rgba(165, 180, 252, 0.35);
+  --badge-series-border: rgba(165, 180, 252, 0.3);
 
-  --badge-book-bg: rgba(94, 234, 212, 0.2);
+  --badge-book-bg: rgba(94, 234, 212, 0.16);
   --badge-book-text: #5eead4;
-  --badge-book-border: rgba(94, 234, 212, 0.35);
+  --badge-book-border: rgba(94, 234, 212, 0.3);
 
-  --badge-recipe-bg: rgba(253, 224, 71, 0.2);
+  --badge-recipe-bg: rgba(253, 224, 71, 0.16);
   --badge-recipe-text: #fde047;
-  --badge-recipe-border: rgba(253, 224, 71, 0.35);
+  --badge-recipe-border: rgba(253, 224, 71, 0.3);
 
-  --badge-completed-bg: rgba(110, 231, 183, 0.2);
+  --badge-completed-bg: rgba(110, 231, 183, 0.16);
   --badge-completed-text: #6ee7b7;
-  --badge-completed-border: rgba(110, 231, 183, 0.35);
+  --badge-completed-border: rgba(110, 231, 183, 0.3);
 
-  --badge-in-progress-bg: rgba(249, 168, 212, 0.2);
+  --badge-in-progress-bg: rgba(249, 168, 212, 0.16);
   --badge-in-progress-text: #f9a8d4;
-  --badge-in-progress-border: rgba(249, 168, 212, 0.35);
+  --badge-in-progress-border: rgba(249, 168, 212, 0.3);
 
-  --badge-plan-bg: rgba(125, 211, 252, 0.2);
+  --badge-plan-bg: rgba(125, 211, 252, 0.16);
   --badge-plan-text: #7dd3fc;
-  --badge-plan-border: rgba(125, 211, 252, 0.35);
+  --badge-plan-border: rgba(125, 211, 252, 0.3);
 
-  --badge-on-hold-bg: rgba(192, 132, 252, 0.2);
+  --badge-on-hold-bg: rgba(192, 132, 252, 0.16);
   --badge-on-hold-text: #c084fc;
-  --badge-on-hold-border: rgba(192, 132, 252, 0.4);
+  --badge-on-hold-border: rgba(192, 132, 252, 0.32);
 
-  --badge-dropped-bg: rgba(253, 164, 175, 0.2);
+  --badge-dropped-bg: rgba(253, 164, 175, 0.16);
   --badge-dropped-text: #fda4af;
-  --badge-dropped-border: rgba(253, 164, 175, 0.35);
+  --badge-dropped-border: rgba(253, 164, 175, 0.3);
 
-  --theme-shadow-card: 0 4px 24px 0 rgba(0, 0, 0, 0.75);
-  --theme-shadow-card-hover: 0 8px 30px 0 rgba(0, 0, 0, 0.8), 0 0 14px 0 rgba(180, 112, 255, 0.16);
-  --theme-glow-sm: rgba(180, 112, 255, 0.45);
-  --theme-glow-md: rgba(180, 112, 255, 0.55);
-  --theme-glow-lg: rgba(180, 112, 255, 0.65);
+  --theme-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.42), 0 6px 16px -10px rgba(0, 0, 0, 0.55);
+  --theme-shadow-card-hover: 0 4px 16px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(180, 112, 255, 0.32);
 
-  --body-bg-gradient: radial-gradient(
-    ellipse 80% 40% at 50% 0%,
-    rgba(180, 112, 255, 0.05) 0%,
-    transparent 80%
-  );
-  --scrollbar-thumb: rgba(180, 112, 255, 0.4);
-  --scrollbar-track: #0a0910;
+  --scrollbar-thumb: rgba(180, 112, 255, 0.3);
+  --scrollbar-track: #0b0a10;
   --selection-bg: rgba(157, 77, 255, 0.35);
   --selection-color: #ffffff;
 }
@@ -251,40 +183,23 @@
 .light {
   color-scheme: light;
 
-  /* Warm Paper Craft Light Theme */
-  --theme-background: #f3f0f7;
+  /* Warm Moonlit Paper Light Theme */
+  --theme-background: #faf8fc;
   --theme-surface: #ffffff;
-  --theme-surface-hover: #faf7fd;
-  --theme-surface-elevated: #ebe5f5;
-  --theme-border: #d8cee8;
-  --theme-border-subtle: #e8e1f2;
-  --theme-border-hover: rgba(126, 34, 206, 0.4);
+  --theme-surface-hover: #f6f3fa;
+  --theme-surface-elevated: #f1edf7;
+  --theme-border: #e3dced;
+  --theme-border-subtle: #eee9f5;
+  --theme-border-hover: rgba(126, 34, 206, 0.45);
   --theme-primary: #7e22ce;
   --theme-primary-fg: #ffffff;
   --theme-primary-hover: #6b21a8;
-  --theme-foreground: #1e1338;
-  --theme-muted: #584975;
-  --theme-accent: #6b21a8;
+  --theme-heading: #211536;
+  --theme-foreground: #2c2438;
+  --theme-muted: #6c627d;
+  --theme-accent: #7e22ce;
   --theme-accent-fg: #ffffff;
   --theme-secondary: #059669;
-  --theme-title-gradient: linear-gradient(135deg, #1e1338 0%, #4c1d95 60%, #7e22ce 100%);
-
-  /* Direct CSS variables for explicit style bindings */
-  --color-background: #f3f0f7;
-  --color-surface: #ffffff;
-  --color-surface-hover: #faf7fd;
-  --color-surface-elevated: #ebe5f5;
-  --color-border: #d8cee8;
-  --color-border-subtle: #e8e1f2;
-  --color-border-hover: rgba(126, 34, 206, 0.4);
-  --color-primary: #7e22ce;
-  --color-primary-fg: #ffffff;
-  --color-primary-hover: #6b21a8;
-  --color-foreground: #1e1338;
-  --color-muted: #584975;
-  --color-accent: #6b21a8;
-  --color-accent-foreground: #ffffff;
-  --color-secondary: #059669;
 
   /* --- Distribution Chart Theme Colors (Paper Craft Soft Light) --- */
   --chart-violet-primary: #7c3aed;
@@ -294,71 +209,51 @@
   --chart-rose-blossom: #db2777;
   --chart-lunar-slate: #8b5cf6;
 
-  /* --- Media Type & Library Distribution Colors (Paper Craft Soft Light) --- */
-  --type-movie: #9333ea;
-  --type-series: #4f46e5;
-  --type-book: #0d9488;
-  --type-recipe: #ca8a04;
-
-  /* --- Status Badges & Status Overview Colors (Paper Craft Soft Light) --- */
-  --status-completed: #059669;
-  --status-in-progress: #db2777;
-  --status-plan: #0284c7;
-  --status-on-hold: #6b21a8;
-  --status-dropped: #e11d48;
-
-  --badge-movie-bg: rgba(147, 51, 234, 0.12);
+  /* --- Badge Tokens (Paper Craft Soft Light) --- */
+  --badge-movie-bg: rgba(147, 51, 234, 0.1);
   --badge-movie-text: #581c87;
-  --badge-movie-border: rgba(147, 51, 234, 0.3);
+  --badge-movie-border: rgba(147, 51, 234, 0.25);
 
-  --badge-series-bg: rgba(79, 70, 229, 0.12);
+  --badge-series-bg: rgba(79, 70, 229, 0.1);
   --badge-series-text: #3730a3;
-  --badge-series-border: rgba(79, 70, 229, 0.3);
+  --badge-series-border: rgba(79, 70, 229, 0.25);
 
-  --badge-book-bg: rgba(13, 148, 136, 0.12);
+  --badge-book-bg: rgba(13, 148, 136, 0.1);
   --badge-book-text: #115e59;
-  --badge-book-border: rgba(13, 148, 136, 0.3);
+  --badge-book-border: rgba(13, 148, 136, 0.25);
 
-  --badge-recipe-bg: rgba(202, 138, 4, 0.12);
+  --badge-recipe-bg: rgba(202, 138, 4, 0.1);
   --badge-recipe-text: #854d0e;
-  --badge-recipe-border: rgba(202, 138, 4, 0.3);
+  --badge-recipe-border: rgba(202, 138, 4, 0.25);
 
-  --badge-completed-bg: rgba(5, 150, 105, 0.12);
+  --badge-completed-bg: rgba(5, 150, 105, 0.1);
   --badge-completed-text: #065f46;
-  --badge-completed-border: rgba(5, 150, 105, 0.3);
+  --badge-completed-border: rgba(5, 150, 105, 0.25);
 
-  --badge-in-progress-bg: rgba(219, 39, 119, 0.12);
+  --badge-in-progress-bg: rgba(219, 39, 119, 0.1);
   --badge-in-progress-text: #9d174d;
-  --badge-in-progress-border: rgba(219, 39, 119, 0.3);
+  --badge-in-progress-border: rgba(219, 39, 119, 0.25);
 
-  --badge-plan-bg: rgba(2, 132, 199, 0.12);
+  --badge-plan-bg: rgba(2, 132, 199, 0.1);
   --badge-plan-text: #075985;
-  --badge-plan-border: rgba(2, 132, 199, 0.3);
+  --badge-plan-border: rgba(2, 132, 199, 0.25);
 
-  --badge-on-hold-bg: rgba(107, 33, 168, 0.12);
+  --badge-on-hold-bg: rgba(107, 33, 168, 0.1);
   --badge-on-hold-text: #581c87;
-  --badge-on-hold-border: rgba(107, 33, 168, 0.3);
+  --badge-on-hold-border: rgba(107, 33, 168, 0.25);
 
-  --badge-dropped-bg: rgba(225, 29, 72, 0.12);
+  --badge-dropped-bg: rgba(225, 29, 72, 0.1);
   --badge-dropped-text: #9f1239;
-  --badge-dropped-border: rgba(225, 29, 72, 0.3);
+  --badge-dropped-border: rgba(225, 29, 72, 0.25);
 
-  --theme-shadow-card: 0 4px 20px 0 rgba(126, 34, 206, 0.08);
+  --theme-shadow-card: 0 1px 2px rgba(33, 21, 54, 0.04), 0 4px 12px -4px rgba(33, 21, 54, 0.06);
   --theme-shadow-card-hover:
-    0 8px 24px 0 rgba(126, 34, 206, 0.12), 0 0 12px 0 rgba(168, 85, 247, 0.12);
-  --theme-glow-sm: rgba(126, 34, 206, 0.35);
-  --theme-glow-md: rgba(126, 34, 206, 0.45);
-  --theme-glow-lg: rgba(126, 34, 206, 0.55);
+    0 6px 18px -4px rgba(126, 34, 206, 0.12), 0 0 0 1px rgba(126, 34, 206, 0.25);
 
-  --body-bg-gradient: radial-gradient(
-    ellipse 80% 35% at 50% 0%,
-    rgba(124, 58, 237, 0.04) 0%,
-    transparent 80%
-  );
-  --scrollbar-thumb: #d8cee8;
-  --scrollbar-track: #f5f2fa;
-  --selection-bg: rgba(124, 58, 237, 0.15);
-  --selection-color: #1e1338;
+  --scrollbar-thumb: #d4cadf;
+  --scrollbar-track: #faf8fc;
+  --selection-bg: rgba(124, 58, 237, 0.16);
+  --selection-color: #211536;
 }
 
 /* ============================================================
@@ -372,8 +267,88 @@
 }
 
 html {
+  background-color: var(--color-background);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+@keyframes vaultFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vaultFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+::view-transition-group(root) {
+  animation-duration: 0s;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-switching::view-transition-group(root) {
+  animation-duration: 200ms;
+}
+
+html.theme-switching::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+
+html.theme-switching::view-transition-new(root) {
+  animation: vaultFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+  z-index: 2;
+}
+
+::view-transition-group(.vault-skeleton) {
+  animation-duration: 220ms;
+  z-index: 2;
+}
+
+::view-transition-group(.vault-content) {
+  animation-duration: 140ms;
+  z-index: 1;
+}
+
+::view-transition-old(.vault-skeleton) {
+  animation: vaultFadeOut 220ms cubic-bezier(0.32, 0, 0.2, 1) both;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(.vault-content) {
+  animation: vaultFadeIn 140ms ease-out both;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
 }
 
 body {
@@ -381,13 +356,7 @@ body {
   color: var(--color-foreground);
   font-family: var(--font-sans);
   min-height: 100vh;
-  overflow-x: hidden;
-  background-image: var(--body-bg-gradient);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
+  overflow-x: clip;
 }
 
 /* Scrollbar — styled for the vault aesthetic */
@@ -426,21 +395,7 @@ input[type="number"] {
    UTILITY LAYER
    ============================================================ */
 
-@utility text-gradient-violet {
-  background: var(
-    --theme-title-gradient,
-    linear-gradient(135deg, #ede0ff 0%, #c89aff 50%, #b470ff 100%)
-  );
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
 @layer utilities {
-  .font-handwriting {
-    font-family: var(--font-handwriting);
-  }
-
   /* Hide scrollbar for horizontal scrolling menus */
   .custom-scrollbar {
     -ms-overflow-style: none;
@@ -451,40 +406,13 @@ input[type="number"] {
   }
 }
 
-/* Card hover border & radiant violet glow */
+/* Card hover border & crisp elevation */
 .media-card-link:hover,
 .group\/container:hover .media-card-link,
 [class*="group/container"]:hover .media-card-link,
-.media-card-link:focus,
 .media-card-link:focus-visible {
-  border-color: var(--color-primary) !important;
-  box-shadow:
-    0 0 0 1.5px var(--color-primary),
-    var(--shadow-card-hover) !important;
-}
-
-/* All standard icons in dark mode default to radiant vault purple */
-:where([data-theme="dark"], .dark)
-  svg:not([class*="text-"]):not([style*="color"]):not([data-testid*="Delete"]):not(
-    [data-testid*="delete"]
-  ) {
-  color: var(--color-primary);
-}
-
-/* Only solid floating / quick-action buttons with text-white keep their icons white */
-:where([data-theme="dark"], .dark) button.text-white > svg,
-:where([data-theme="dark"], .dark) .text-white > svg,
-:where([data-theme="dark"], .dark) .text-primary-fg > svg,
-:where([data-theme="dark"], .dark) a.text-white > svg,
-:where([data-theme="dark"], .dark) a.bg-primary > svg {
-  color: #ffffff !important;
-  fill: #ffffff !important;
-}
-
-/* Ensure sign-out icon turns red/rose on hover in dark mode */
-:where([data-theme="dark"], .dark) #sign-out-btn:hover svg {
-  color: #fb7185 !important;
-  fill: #fb7185 !important;
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-card-hover);
 }
 
 /* Hide clear buttons in tags and date pickers */
@@ -494,16 +422,15 @@ input[type="number"] {
   display: none !important;
 }
 
-/* Inputs, textareas, and selects on focus in dark mode (excluding MUI wrapped inputs) */
-:where([data-theme="dark"], .dark)
-  input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not(
+/* Inputs, textareas, and selects on focus (excluding MUI wrapped inputs) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not(
     [type="reset"]
   ):not([class*="Mui"]):not([class*="mui"]):focus,
-:where([data-theme="dark"], .dark) textarea:not([class*="Mui"]):focus,
-:where([data-theme="dark"], .dark) select:not([class*="Mui"]):focus {
+textarea:not([class*="Mui"]):focus,
+select:not([class*="Mui"]):focus {
   border-color: var(--color-primary);
   outline: none;
-  box-shadow: 0 0 0 2px rgba(180, 112, 255, 0.35);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
 .MuiInputBase-input,
@@ -517,10 +444,9 @@ input[type="number"] {
   box-shadow: none !important;
 }
 
-/* Focus ring — accessible but on-brand */
-:where([data-theme="dark"], .dark)
-  :focus-visible:not(input):not(textarea):not(select):not([class*="Mui"]) {
-  outline: 2px solid #b470ff;
+/* Focus ring — accessible and on-brand */
+:focus-visible:not(input):not(textarea):not(select):not([class*="Mui"]) {
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 

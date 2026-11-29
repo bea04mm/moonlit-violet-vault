@@ -8,9 +8,9 @@
  */
 "use client"
 
-import { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react"
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from "react"
+import { flushSync } from "react-dom"
 import { ThemeProvider } from "@mui/material/styles"
-import CssBaseline from "@mui/material/CssBaseline"
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { darkTheme, lightTheme } from "./theme"
@@ -95,6 +95,7 @@ export function useTheme(): ThemeContextValue {
  */
 export default function MuiProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>("dark")
+  const transitionIdRef = useRef(0)
 
   const syncThemeToDocument = useCallback((mode: ThemeMode) => {
     if (typeof document === "undefined") return
@@ -102,7 +103,6 @@ export default function MuiProvider({ children }: { children: React.ReactNode })
     root.setAttribute("data-theme", mode)
     root.classList.remove("light", "dark")
     root.classList.add(mode)
-    root.removeAttribute("style")
   }, [])
 
   // Initialize theme from localStorage on mount
@@ -118,11 +118,51 @@ export default function MuiProvider({ children }: { children: React.ReactNode })
   }, [syncThemeToDocument])
 
   const setTheme = (mode: ThemeMode) => {
-    setThemeState(mode)
     try {
       localStorage.setItem("vault-theme", mode)
     } catch {}
+
+    if (typeof document === "undefined") {
+      setThemeState(mode)
+      return
+    }
+
+    const root = document.documentElement
+    const doc = document as Document & {
+      startViewTransition?: (update: () => void) => { finished: Promise<void> }
+    }
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+    const transitionId = ++transitionIdRef.current
+    root.classList.add("theme-switching")
+
+    if (typeof doc.startViewTransition === "function" && !prefersReducedMotion) {
+      const transition = doc.startViewTransition(() => {
+        syncThemeToDocument(mode)
+        flushSync(() => {
+          setThemeState(mode)
+        })
+      })
+      transition.finished
+        .catch(() => {})
+        .finally(() => {
+          if (transitionIdRef.current === transitionId) {
+            root.classList.remove("theme-switching")
+          }
+        })
+      return
+    }
+
+    setThemeState(mode)
     syncThemeToDocument(mode)
+    void root.offsetHeight
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (transitionIdRef.current === transitionId) {
+          root.classList.remove("theme-switching")
+        }
+      })
+    })
   }
 
   const toggleTheme = () => {
@@ -171,7 +211,6 @@ export default function MuiProvider({ children }: { children: React.ReactNode })
       }}
     >
       <ThemeProvider theme={activeMuiTheme}>
-        <CssBaseline />
         <LocalizationProvider dateAdapter={AdapterDayjs}>{children}</LocalizationProvider>
       </ThemeProvider>
     </ThemeContext.Provider>

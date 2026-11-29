@@ -31,14 +31,14 @@ export const darkTheme = createTheme({
       main: "#ef4444",
     },
     background: {
-      default: "#0a0910",
-      paper: "#13111c",
+      default: "#0b0a10",
+      paper: "#13111a",
     },
     text: {
-      primary: "#ede0ff",
-      secondary: "#dbbfff",
+      primary: "#e8e4f0",
+      secondary: "#9e96b0",
     },
-    divider: "rgba(180, 112, 255, 0.18)",
+    divider: "rgba(255, 255, 255, 0.1)",
   },
   typography: {
     fontFamily: "inherit",
@@ -64,14 +64,14 @@ export const lightTheme = createTheme({
       main: "#dc2626",
     },
     background: {
-      default: "#f5f2fa",
+      default: "#faf8fc",
       paper: "#ffffff",
     },
     text: {
-      primary: "#26123e",
-      secondary: "#5c457d",
+      primary: "#2c2438",
+      secondary: "#6c627d",
     },
-    divider: "#d8cee8",
+    divider: "#e3dced",
   },
   typography: {
     fontFamily: "inherit",

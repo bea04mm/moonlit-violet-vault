@@ -30,25 +30,23 @@ export function PageHeader({
 
   return (
     <div className={`border-border mb-6 border-b pb-4 ${className}`.trim()}>
-      <div className="flex min-w-0 flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="min-w-0 space-y-1">
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="font-display text-gradient-violet pt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h1 className="font-display text-heading pt-0.5 text-3xl font-bold tracking-tight sm:text-4xl">
               {title}
             </h1>
             {accent && (
-              <span className="font-handwriting text-accent -rotate-1 text-lg select-none">
+              <span className="font-handwriting text-accent -rotate-1 text-2xl leading-none select-none">
                 {accent}
               </span>
             )}
           </div>
-          {description && <p className="text-muted text-xs">{description}</p>}
+          {description && <p className="text-muted text-xs sm:text-[13px]">{description}</p>}
         </div>
 
         {rightContent && (
-          <div className="flex w-full max-w-full min-w-0 items-center lg:w-auto">
-            {rightContent}
-          </div>
+          <div className="flex shrink-0 items-center">{rightContent}</div>
         )}
       </div>
     </div>

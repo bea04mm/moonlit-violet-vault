@@ -47,7 +47,7 @@ const bricolage = Bricolage_Grotesque({
  * Configuration for the Caveat handwriting font, used for personal curator notes, badges, and journal touches.
  */
 const caveat = Caveat({
-  variable: "--font-handwriting",
+  variable: "--font-caveat",
   subsets: ["latin"],
   weight: ["400", "600", "700"],
 })
@@ -59,8 +59,8 @@ import type { Viewport } from "next"
  */
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0a0910" },
-    { media: "(prefers-color-scheme: light)", color: "#f5f2fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0a10" },
+    { media: "(prefers-color-scheme: light)", color: "#faf8fc" },
   ],
 }
 
@@ -73,8 +73,7 @@ export const metadata: Metadata = {
     template: "%s · Moonlit Violet Vault",
   },
   manifest: "/manifest.json",
-  description:
-    "A personal media vault for movies, TV series, books, and recipes — curated with care.",
+  description: "Personal tracker for movies, TV series, books, and recipes.",
   keywords: ["media tracker", "movies", "books", "tv series", "personal vault"],
   authors: [{ name: "Moonlit Violet Vault" }],
   appleWebApp: {
@@ -84,7 +83,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Moonlit Violet Vault",
-    description: "Personal media sanctuary.",
+    description: "Personal tracker for movies, TV series, books, and recipes.",
     type: "website",
   },
 }

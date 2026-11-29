@@ -40,6 +40,7 @@ const nextConfig: NextConfig = {
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
   experimental: {
+    viewTransition: true,
     serverActions: {
       bodySizeLimit: "5mb",
     },

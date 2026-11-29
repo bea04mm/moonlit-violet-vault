@@ -28,6 +28,9 @@ import HomeIcon from "@mui/icons-material/Home"
 import FileUploadIcon from "@mui/icons-material/FileUpload"
 import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined"
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined"
+import CloseIcon from "@mui/icons-material/Close"
+import FavoriteIcon from "@mui/icons-material/Favorite"
+import StarIcon from "@mui/icons-material/Star"
 import { getAllMediaAction } from "@/lib/actions/mediaActions"
 import type { MediaItem, MediaType } from "@/lib/supabase/database.types"
 import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS, TYPE_COLORS } from "@/lib/constants"
@@ -197,56 +200,56 @@ export function CommandPalette() {
         type: "nav",
         id: "nav-home",
         label: "Dashboard",
-        icon: <HomeIcon fontSize="small" className="text-primary" />,
+        icon: <HomeIcon fontSize="small" />,
         path: "/",
       },
       {
         type: "nav",
         id: "nav-movies",
         label: "Movies",
-        icon: <MovieIcon fontSize="small" className="text-primary" />,
+        icon: <MovieIcon fontSize="small" />,
         path: "/movies",
       },
       {
         type: "nav",
         id: "nav-series",
         label: "Series",
-        icon: <TvIcon fontSize="small" className="text-primary" />,
+        icon: <TvIcon fontSize="small" />,
         path: "/series",
       },
       {
         type: "nav",
         id: "nav-franchises",
         label: "Franchises",
-        icon: <HubIcon fontSize="small" className="text-primary" />,
+        icon: <HubIcon fontSize="small" />,
         path: "/franchises",
       },
       {
         type: "nav",
         id: "nav-books",
         label: "Books",
-        icon: <MenuBookIcon fontSize="small" className="text-primary" />,
+        icon: <MenuBookIcon fontSize="small" />,
         path: "/books",
       },
       {
         type: "nav",
         id: "nav-recipes",
         label: "Recipes",
-        icon: <RestaurantMenuIcon fontSize="small" className="text-primary" />,
+        icon: <RestaurantMenuIcon fontSize="small" />,
         path: "/recipes",
       },
       {
         type: "nav",
         id: "nav-import",
         label: "Import Data",
-        icon: <FileUploadIcon fontSize="small" className="text-primary" />,
+        icon: <FileUploadIcon fontSize="small" />,
         path: "/import",
       },
       {
         type: "nav",
         id: "nav-analytics",
         label: "Analytics",
-        icon: <BarChartIcon fontSize="small" className="text-primary" />,
+        icon: <BarChartIcon fontSize="small" />,
         path: "/analytics",
       },
       {
@@ -255,9 +258,9 @@ export function CommandPalette() {
         label: theme === "dark" ? "Switch to Warm Light Theme" : "Switch to Moonlit Night Theme",
         icon:
           theme === "dark" ? (
-            <LightModeOutlinedIcon fontSize="small" className="text-primary" />
+            <LightModeOutlinedIcon fontSize="small" />
           ) : (
-            <DarkModeOutlinedIcon fontSize="small" className="text-primary" />
+            <DarkModeOutlinedIcon fontSize="small" />
           ),
         path: "#toggle-theme",
       },
@@ -319,12 +322,9 @@ export function CommandPalette() {
         {/* Header */}
         <div className="border-border bg-surface border-b p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-baseline gap-2">
-              <h2 className="font-display text-foreground text-base font-semibold tracking-tight sm:text-lg">
-                Search Vault
-              </h2>
-              <span className="font-handwriting text-accent text-sm select-none">quick search</span>
-            </div>
+            <h2 className="font-display text-foreground text-base font-semibold tracking-tight sm:text-lg">
+              Search Vault
+            </h2>
             <div className="flex items-center gap-2">
               <VaultTooltip label="Close (Esc)" placement="left">
                 <button
@@ -333,7 +333,7 @@ export function CommandPalette() {
                   className="text-muted hover:text-primary hover:bg-surface-elevated cursor-pointer rounded-md p-1 text-xs transition-colors"
                   aria-label="Close"
                 >
-                  ✕
+                  <CloseIcon sx={{ fontSize: 16 }} />
                 </button>
               </VaultTooltip>
             </div>
@@ -370,7 +370,7 @@ export function CommandPalette() {
                   className="text-muted hover:text-primary absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer p-1 text-xs"
                   aria-label="Clear search"
                 >
-                  ✕
+                  <CloseIcon sx={{ fontSize: 15 }} />
                 </button>
               </VaultTooltip>
             )}
@@ -407,15 +407,15 @@ export function CommandPalette() {
         {/* Results Body */}
         <div className="custom-scrollbar flex-1 overflow-y-auto p-2">
           {!query && (
-            <div className="text-muted px-3 py-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase">
+            <div className="text-muted px-3 py-1.5 text-xs font-semibold">
               Quick Navigation
             </div>
           )}
 
           {query && !isLoading && displayItems.length > 0 && (
-            <div className="text-muted flex items-center justify-between px-3 py-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase">
-              <span>Vault Matches</span>
-              <span className="text-[10px] font-normal lowercase">
+            <div className="text-muted flex items-center justify-between px-3 py-1.5 text-xs font-semibold">
+              <span>Matches</span>
+              <span className="font-mono text-[11px] font-normal">
                 {displayItems.length} {displayItems.length === 1 ? "item" : "items"}
               </span>
             </div>
@@ -424,12 +424,12 @@ export function CommandPalette() {
           {isLoading && (
             <div className="flex flex-col gap-2 p-3">
               <div className="text-muted animate-pulse px-1 font-mono text-[11px]">
-                Loading vault collection...
+                Loading vault...
               </div>
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="bg-surface/90 flex items-center gap-3 rounded-lg border border-violet-500/20 p-2.5"
+                  className="bg-surface border-border flex items-center gap-3 rounded-lg border p-2.5"
                 >
                   <Skeleton className="h-14 w-10 shrink-0 rounded-md" />
                   <div className="flex-1 space-y-2">
@@ -553,7 +553,7 @@ function PaletteNavAction({
         <div
           className={`border-border flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors ${isSelected
               ? "bg-primary/20 text-primary"
-              : "bg-surface-elevated text-primary group-hover:bg-surface group-hover:text-accent"
+              : "bg-surface-elevated text-primary/70 group-hover:bg-surface group-hover:text-primary"
             }`}
         >
           {icon}
@@ -640,9 +640,7 @@ function PaletteItemAction({
             </span>
             {item.is_favorite && (
               <VaultTooltip label="Favorite" placement="top">
-                <span className="text-primary shrink-0 text-xs select-none dark:text-purple-400">
-                  ♥
-                </span>
+                <FavoriteIcon sx={{ fontSize: 13 }} className="text-primary shrink-0" />
               </VaultTooltip>
             )}
           </div>
@@ -667,7 +665,10 @@ function PaletteItemAction({
             {item.user_rating != null && (
               <>
                 <span className="opacity-40">•</span>
-                <span className="text-primary text-[10px] font-semibold">★ {item.user_rating}</span>
+                <span className="text-primary inline-flex items-center gap-0.5 text-[10px] font-semibold">
+                  <StarIcon sx={{ fontSize: 11 }} />
+                  <span>{item.user_rating}</span>
+                </span>
               </>
             )}
           </div>
