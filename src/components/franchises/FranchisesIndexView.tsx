@@ -15,9 +15,6 @@ import AddIcon from "@mui/icons-material/Add"
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
 import DeleteIcon from "@mui/icons-material/Delete"
 import EditIcon from "@mui/icons-material/Edit"
-import MovieIcon from "@mui/icons-material/Movie"
-import CheckCircleIcon from "@mui/icons-material/CheckCircle"
-import CloudDoneIcon from "@mui/icons-material/CloudDone"
 import AccessTimeIcon from "@mui/icons-material/AccessTime"
 import SearchIcon from "@mui/icons-material/Search"
 import FormControl from "@mui/material/FormControl"
@@ -28,7 +25,9 @@ import { AddFranchiseModal } from "./AddFranchiseModal"
 import { deleteFranchiseAction, type FranchiseSummary } from "@/lib/actions/franchiseAiActions"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import { usePersistedSort } from "@/lib/utils/usePersistedSort"
+import { splitFranchiseTitle } from "@/lib/utils/franchiseTitle"
 
 /** Sort modes available on the Franchises Hub. */
 const FRANCHISE_SORT_OPTIONS = [
@@ -91,6 +90,8 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
   )
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingFranchise, setEditingFranchise] = useState<FranchiseSummary | null>(null)
+  const [deletingFranchise, setDeletingFranchise] = useState<FranchiseCardData | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   // Filtered & sorted list
   const filtered = useMemo(() => {
@@ -149,17 +150,23 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
   )
 
   /**
-   * Prompts the user and deletes a franchise from Supabase and client state.
+   * Opens confirmation before deleting a franchise from Supabase and client state.
    */
-  const handleDelete = async (e: React.MouseEvent, f: FranchiseCardData) => {
+  const handleDelete = (e: React.MouseEvent, f: FranchiseCardData) => {
     e.preventDefault()
     e.stopPropagation()
-    if (!confirm(`Are you sure you want to delete the "${f.name}" franchise?`)) return
+    setDeletingFranchise(f)
+  }
 
-    const res = await deleteFranchiseAction(f.id)
+  const confirmDelete = async () => {
+    if (!deletingFranchise) return
+    setIsDeleting(true)
+    const res = await deleteFranchiseAction(deletingFranchise.id)
+    setIsDeleting(false)
     if (res.success) {
       toast.success(res.message)
-      setFranchises((prev) => prev.filter((item) => item.id !== f.id))
+      setFranchises((prev) => prev.filter((item) => item.id !== deletingFranchise.id))
+      setDeletingFranchise(null)
       router.refresh()
     } else {
       toast.error(res.message || "Failed to delete franchise.")
@@ -183,12 +190,12 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
   }
 
   return (
-    <div className="animate-fade-in space-y-8 pb-16">
+    <div className="space-y-8 pb-16">
       {/* Standardized Header Section */}
       <PageHeader
         title="Franchises"
-        accent="cinematic sagas"
-        description="Curated chronological viewing checklists and master timelines for legendary cinematic universes."
+        accent="watchlists"
+        description="Chronological viewing checklists linked to my vault."
         action={
           <button
             type="button"
@@ -201,56 +208,32 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
         }
       />
 
-      {/* Global Stats Ribbon */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <div className="border-border bg-surface rounded-2xl border p-4 shadow-2xs">
-          <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-            <span>Universes</span>
-            <HubIcon sx={{ fontSize: 16 }} className="text-primary" />
-          </div>
-          <div className="font-display text-foreground mt-1 text-2xl font-extrabold sm:text-3xl">
-            {franchises.length}
-          </div>
-          <div className="text-muted mt-1 text-[11px] font-medium">Curated franchises</div>
+      {/* Compact Hairline Summary Strip */}
+      <section className="border-border-subtle flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b pb-3 text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span className="text-muted">
+            <strong className="text-heading font-mono font-semibold">{franchises.length}</strong>{" "}
+            {franchises.length === 1 ? "franchise" : "franchises"}
+          </span>
+          <span className="text-border hidden sm:inline">·</span>
+          <span className="text-muted">
+            <strong className="text-heading font-mono font-semibold">{totalTitles}</strong> titles
+          </span>
+          <span className="text-border hidden sm:inline">·</span>
+          <span className="text-muted">
+            <strong className="text-heading font-mono font-semibold">{totalInVault}</strong> in
+            vault ({totalTitles > 0 ? Math.round((totalInVault / totalTitles) * 100) : 0}%)
+          </span>
         </div>
-
-        <div className="border-border bg-surface rounded-2xl border p-4 shadow-2xs">
-          <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-            <span>Total Titles</span>
-            <MovieIcon sx={{ fontSize: 16 }} className="text-violet-400" />
-          </div>
-          <div className="font-display text-foreground mt-1 text-2xl font-extrabold sm:text-3xl">
-            {totalTitles}
-          </div>
-          <div className="text-muted mt-1 text-[11px] font-medium">
-            Chronological checklist titles
-          </div>
-        </div>
-
-        <div className="border-border bg-surface rounded-2xl border p-4 shadow-2xs">
-          <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-            <span>In Vault</span>
-            <CloudDoneIcon sx={{ fontSize: 16 }} className="text-emerald-400" />
-          </div>
-          <div className="font-display text-foreground mt-1 text-2xl font-extrabold sm:text-3xl">
-            {totalInVault}
-          </div>
-          <div className="text-muted mt-1 text-[11px] font-medium">
-            {totalTitles > 0 ? Math.round((totalInVault / totalTitles) * 100) : 0}% synced to Vault
-          </div>
-        </div>
-
-        <div className="border-border bg-surface rounded-2xl border p-4 shadow-2xs">
-          <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-            <span>Completed</span>
-            <CheckCircleIcon sx={{ fontSize: 16 }} className="text-amber-400" />
-          </div>
-          <div className="font-display text-foreground mt-1 text-2xl font-extrabold sm:text-3xl">
-            {totalWatched}
-          </div>
-          <div className="text-muted mt-1 text-[11px] font-medium">
-            {totalHours} hours total runtime
-          </div>
+        <div className="text-muted flex items-center gap-4">
+          <span>
+            <strong className="text-primary font-mono font-semibold">{totalWatched}</strong>{" "}
+            watched
+          </span>
+          <span className="inline-flex items-center gap-1 font-mono">
+            <AccessTimeIcon sx={{ fontSize: 14 }} className="text-primary/75" />
+            {totalHours} hrs
+          </span>
         </div>
       </section>
 
@@ -323,9 +306,11 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
 
       {/* Franchises Grid */}
       {filtered.length === 0 ? (
-        <div className="border-border bg-surface/50 flex flex-col items-center justify-center rounded-2xl border border-dashed py-16 text-center">
-          <HubIcon sx={{ fontSize: 40 }} className="text-muted/40 mb-3" />
-          <h3 className="text-foreground text-sm font-semibold">No franchises found</h3>
+        <div className="border-border bg-surface/50 flex flex-col items-center justify-center rounded-2xl border py-16 text-center">
+          <HubIcon sx={{ fontSize: 36 }} className="text-primary/45 mb-3" />
+          <p className="font-handwriting text-accent text-2xl select-none">
+            no franchises matched
+          </p>
           <p className="text-muted mt-1 max-w-sm text-xs">
             {searchQuery
               ? `No franchises matched "${searchQuery}". Clear your search or create a new franchise.`
@@ -337,32 +322,25 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
           {filtered.map((f) => {
             const watchedPct =
               f.totalCount > 0 ? Math.round((f.watchedCount / f.totalCount) * 100) : 0
+            const [brand, subtitle] = splitFranchiseTitle(f.name, f.shortName)
 
             return (
               <Link
                 key={f.id}
                 href={`/franchises/${f.id}`}
-                className="group border-border bg-surface hover:border-primary/50 relative flex flex-col justify-between overflow-hidden rounded-2xl border p-5 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                className="group border-border bg-surface hover:border-primary/50 relative flex flex-col justify-between overflow-hidden rounded-xl border p-5 transition-colors duration-200"
               >
-                {/* Accent top stripe */}
-                <div
-                  className="absolute top-0 right-0 left-0 h-1.25 transition-all group-hover:h-1.5"
-                  style={{ backgroundColor: f.accentColor }}
-                />
-
                 <div>
-                  {/* Card Header */}
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <span
-                      className="inline-flex items-center rounded-md px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase shadow-2xs"
-                      style={{
-                        backgroundColor: `${f.accentColor}20`,
-                        color: f.accentColor,
-                      }}
-                    >
-                      {f.shortName}
-                    </span>
-
+                  {/* Title & Card Actions */}
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-foreground group-hover:text-primary font-display min-w-0 text-lg leading-snug font-bold break-words transition-colors">
+                      <span className="block">{brand}</span>
+                      {subtitle && (
+                        <span className="font-handwriting text-accent block text-2xl leading-tight font-normal">
+                          {subtitle}
+                        </span>
+                      )}
+                    </h3>
                     <div className="flex items-center gap-1">
                       <VaultTooltip label={`Edit ${f.shortName} franchise`}>
                         <button
@@ -397,13 +375,8 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
                     </div>
                   </div>
 
-                  {/* Title & Tagline */}
-                  <h3 className="text-foreground group-hover:text-primary font-display line-clamp-1 text-lg leading-snug font-bold transition-colors">
-                    {f.name}
-                  </h3>
                   <p className="text-muted mt-1.5 line-clamp-2 text-xs leading-relaxed">
-                    {f.tagline ||
-                      "Comprehensive chronological viewing order and timeline archives."}
+                    {f.tagline || "Chronological viewing order and checklist."}
                   </p>
 
                   {/* Thumbnail Poster Preview Strip */}
@@ -414,7 +387,7 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
                           key={idx}
                           src={cover}
                           alt=""
-                          className="border-border/60 h-16 w-11 shrink-0 rounded-md border object-cover shadow-2xs transition-transform group-hover:scale-102"
+                          className="border-border/60 bg-surface-elevated h-16 w-11 shrink-0 rounded-md border object-cover shadow-2xs transition-transform group-hover:scale-102"
                           loading="lazy"
                         />
                       ))}
@@ -481,6 +454,16 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
           onSuccess={handleModalSuccess}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingFranchise)}
+        title={`Delete "${deletingFranchise?.name}"?`}
+        description="This removes the franchise checklist. Items already saved in my vault stay in Movies and Series."
+        confirmLabel={isDeleting ? "Deleting..." : "Yes, Delete"}
+        isLoading={isDeleting}
+        onCancel={() => setDeletingFranchise(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }

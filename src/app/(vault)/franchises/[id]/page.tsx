@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { Suspense } from "react"
+import { Suspense, ViewTransition } from "react"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { FranchiseDashboard } from "@/components/franchises/FranchiseDashboard"
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: FranchisePageProps): Promise<
 
   return {
     title: `${franchise.shortName} Viewing Checklist · Moonlit Violet Vault`,
-    description: franchise.tagline || `Master chronological viewing guide for ${franchise.name}.`,
+    description: franchise.tagline || `Chronological viewing checklist for ${franchise.name}.`,
   }
 }
 
@@ -61,12 +61,14 @@ async function FranchiseDetailLoader({ id }: { id: string }) {
   const franchiseData = await getFranchiseItemsWithVault(targetFranchise.id)
 
   return (
-    <FranchiseDashboard
-      initialUniverse={targetFranchise.id}
-      initialFranchises={allFranchises}
-      initialData={{ [targetFranchise.id]: franchiseData.items }}
-      initialInVaultCounts={{ [targetFranchise.id]: franchiseData.inVaultCount }}
-    />
+    <ViewTransition enter="vault-content" default="none">
+      <FranchiseDashboard
+        initialUniverse={targetFranchise.id}
+        initialFranchises={allFranchises}
+        initialData={{ [targetFranchise.id]: franchiseData.items }}
+        initialInVaultCounts={{ [targetFranchise.id]: franchiseData.inVaultCount }}
+      />
+    </ViewTransition>
   )
 }
 
@@ -79,7 +81,7 @@ export default async function FranchiseDetailPage({ params }: FranchisePageProps
   const { id } = await params
 
   return (
-    <div className="animate-fade-in">
+    <div>
       <Suspense fallback={<FranchiseDetailSkeleton />}>
         <FranchiseDetailLoader id={id} />
       </Suspense>

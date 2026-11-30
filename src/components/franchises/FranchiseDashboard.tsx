@@ -33,8 +33,9 @@ import { AddFranchiseModal } from "@/components/franchises/AddFranchiseModal"
 import { FranchiseItemEditorModal } from "@/components/franchises/FranchiseItemEditorModal"
 import type { MediaType } from "@/lib/supabase/database.types"
 import { toast } from "sonner"
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome"
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth"
 import SearchIcon from "@mui/icons-material/Search"
+import SyncIcon from "@mui/icons-material/Sync"
 import TvIcon from "@mui/icons-material/Tv"
 import MovieIcon from "@mui/icons-material/Movie"
 import RestartAltIcon from "@mui/icons-material/RestartAlt"
@@ -53,6 +54,8 @@ import EditIcon from "@mui/icons-material/Edit"
 import ArrowBackIcon from "@mui/icons-material/ArrowBack"
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
 import { PageHeader } from "@/components/layout/PageHeader"
+import { splitFranchiseTitle } from "@/lib/utils/franchiseTitle"
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { usePersistedSort } from "@/lib/utils/usePersistedSort"
 
@@ -177,6 +180,13 @@ export function FranchiseDashboard({
   const [customMarkdown, setCustomMarkdown] = useState("")
   const [aiTab, setAiTab] = useState<"ai" | "markdown">("ai")
   const [isPending, startTransition] = useTransition()
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string
+    description: string
+    confirmLabel: string
+    tone?: "danger" | "default"
+    onConfirm: () => void
+  } | null>(null)
 
   const currentFranchise = useMemo(
     () =>
@@ -190,24 +200,34 @@ export function FranchiseDashboard({
       },
     [franchises, universe]
   )
+  const [franchiseBrand, franchiseSubtitle] = splitFranchiseTitle(
+    currentFranchise.name,
+    currentFranchise.shortName
+  )
   const currentList = useMemo(() => items[universe] || [], [items, universe])
   const currentInVaultCount = inVaultCounts[universe] || 0
   const brandColor = currentFranchise?.accentColor || "#8B6CE8"
 
   // Handle franchise deletion
   const handleDeleteFranchise = (id: string) => {
-    if (!confirm(`Are you sure you want to delete the "${currentFranchise.shortName}" franchise?`))
-      return
-
-    startTransition(async () => {
-      const res = await deleteFranchiseAction(id)
-      if (res.success) {
-        toast.success(res.message)
-        router.push("/franchises")
-        router.refresh()
-      } else {
-        toast.error(res.message)
-      }
+    setPendingConfirm({
+      title: `Delete "${currentFranchise.shortName}"?`,
+      description: "This removes the franchise and its checklist items from my vault.",
+      confirmLabel: "Delete franchise",
+      tone: "danger",
+      onConfirm: () => {
+        startTransition(async () => {
+          const res = await deleteFranchiseAction(id)
+          setPendingConfirm(null)
+          if (res.success) {
+            toast.success(res.message)
+            router.push("/franchises")
+            router.refresh()
+          } else {
+            toast.error(res.message)
+          }
+        })
+      },
     })
   }
 
@@ -239,22 +259,29 @@ export function FranchiseDashboard({
 
   // Delete an individual title from the current checklist
   const handleDeleteTitle = (item: FranchiseVaultItem) => {
-    if (!confirm(`Are you sure you want to remove "${item.title}" from this checklist?`)) return
+    setPendingConfirm({
+      title: `Remove "${item.title}"?`,
+      description: "This removes the title from the current franchise checklist.",
+      confirmLabel: "Remove title",
+      tone: "danger",
+      onConfirm: () => {
+        startTransition(async () => {
+          const res = await deleteFranchiseItemAction({
+            universe,
+            itemId: item.id,
+          })
+          setPendingConfirm(null)
 
-    startTransition(async () => {
-      const res = await deleteFranchiseItemAction({
-        universe,
-        itemId: item.id,
-      })
-
-      if (res.success) {
-        toast.success(res.message)
-        const refreshed = await getFranchiseItemsWithVault(universe)
-        setItems((prev) => ({ ...prev, [universe]: refreshed.items }))
-        setInVaultCounts((prev) => ({ ...prev, [universe]: refreshed.inVaultCount }))
-      } else {
-        toast.error(res.message || "Failed to delete title.")
-      }
+          if (res.success) {
+            toast.success(res.message)
+            const refreshed = await getFranchiseItemsWithVault(universe)
+            setItems((prev) => ({ ...prev, [universe]: refreshed.items }))
+            setInVaultCounts((prev) => ({ ...prev, [universe]: refreshed.inVaultCount }))
+          } else {
+            toast.error(res.message || "Failed to delete title.")
+          }
+        })
+      },
     })
   }
 
@@ -325,13 +352,20 @@ export function FranchiseDashboard({
 
   // Reset watch progress
   const handleResetProgress = () => {
-    if (confirm(`Reset all watch progress for ${universe.toUpperCase()} titles?`)) {
-      setItems((prev) => {
-        const updatedList = prev[universe].map((i) => ({ ...i, watched: false }))
-        return { ...prev, [universe]: updatedList }
-      })
-      toast.success(`Reset ${universe.toUpperCase()} progress`)
-    }
+    setPendingConfirm({
+      title: `Reset ${universe.toUpperCase()} progress?`,
+      description: `All ${universe.toUpperCase()} titles in this checklist will be marked unwatched.`,
+      confirmLabel: "Reset progress",
+      tone: "danger",
+      onConfirm: () => {
+        setItems((prev) => {
+          const updatedList = prev[universe].map((i) => ({ ...i, watched: false }))
+          return { ...prev, [universe]: updatedList }
+        })
+        setPendingConfirm(null)
+        toast.success(`Reset ${universe.toUpperCase()} progress`)
+      },
+    })
   }
 
   // AI Sync Worker Trigger
@@ -442,7 +476,7 @@ export function FranchiseDashboard({
 
   // Filtered and Sorted Items for Continuous Flat List
   const filteredItems = useMemo(() => {
-    const currentYear = 2026
+    const currentYear = new Date().getFullYear()
 
     const list = currentList.filter((item) => {
       const isItemUpcoming = item.isUpcoming || item.year >= currentYear
@@ -555,11 +589,11 @@ export function FranchiseDashboard({
 
       {/* Standardized Header Section */}
       <PageHeader
-        title={currentFranchise.name}
-        accent={currentFranchise.shortName.toLowerCase()}
+        title={franchiseBrand}
+        accent={franchiseSubtitle || undefined}
         description={
           currentFranchise.tagline ||
-          `Master chronological viewing guide for ${currentFranchise.name}.`
+          `Chronological viewing checklist for ${currentFranchise.name}.`
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -572,9 +606,12 @@ export function FranchiseDashboard({
               <button
                 onClick={handleEnrichTmdb}
                 disabled={isPending}
-                className="border-border bg-surface-elevated/70 text-foreground hover:border-primary/40 flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all hover:bg-violet-500/10 active:scale-95 disabled:opacity-50"
+                className="border-border bg-surface-elevated/70 text-foreground hover:border-primary/40 hover:bg-surface-elevated flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all active:scale-95 disabled:opacity-50"
               >
-                <AutoAwesomeIcon sx={{ fontSize: 15 }} className="text-[#8B6CE8]" />
+                <SyncIcon
+                  sx={{ fontSize: 15 }}
+                  className={isPending ? "text-primary animate-spin" : "text-primary/75"}
+                />
                 <span>{isPending ? "Enriching..." : "Enrich via TMDB"}</span>
               </button>
             </VaultTooltip>
@@ -591,19 +628,19 @@ export function FranchiseDashboard({
               </button>
             )}
 
-            {/* AI Sync Button */}
+            {/* Slate Sync Button */}
             <VaultTooltip
-              label="Connect with Gemini AI worker to check for new releases and calendar changes"
+              label="Check for new releases and upcoming dates"
               enabled={!isPending}
               placement="bottom"
             >
               <button
                 onClick={handleRunAiSync}
                 disabled={isPending}
-                className="border-border bg-surface-elevated/70 text-foreground hover:border-primary/40 flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all hover:bg-violet-500/10 active:scale-95 disabled:opacity-50"
+                className="border-border bg-surface-elevated/70 text-foreground hover:border-primary/40 hover:bg-surface-elevated flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all active:scale-95 disabled:opacity-50"
               >
-                <AutoAwesomeIcon sx={{ fontSize: 15 }} className="text-[#8B6CE8]" />
-                <span>AI Slate Sync</span>
+                <CalendarMonthIcon sx={{ fontSize: 15 }} className="text-primary" />
+                <span>Update Slate</span>
               </button>
             </VaultTooltip>
 
@@ -624,73 +661,49 @@ export function FranchiseDashboard({
         }
       />
 
-      {/* 4-Card Stats Dashboard */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-        {/* Card 1: Total Titles */}
-        <div className="border-border bg-surface rounded-2xl border p-4 shadow-2xs">
-          <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-            <span>Total Titles</span>
-            <MovieIcon sx={{ fontSize: 16, color: brandColor }} />
-          </div>
-          <div className="font-display text-foreground mt-1 text-2xl font-extrabold sm:text-3xl">
-            {stats.total}
-          </div>
-          <div className="text-muted mt-1 text-[11px] font-medium">
-            {currentInVaultCount} in Vault database
-          </div>
-        </div>
-
-        {/* Card 2: Completed */}
-        <div className="border-border bg-surface rounded-2xl border p-4 shadow-2xs">
-          <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-            <span>Completed</span>
-            <CheckIcon sx={{ fontSize: 16, color: "#9B72CF" }} />
-          </div>
-          <div className="font-display mt-1 text-2xl font-extrabold text-[#9B72CF] sm:text-3xl">
-            {stats.watchedCount}
-          </div>
-          <div className="text-muted mt-1 text-[11px] font-medium">{stats.remaining} remaining</div>
-        </div>
-
-        {/* Card 3: Watch Time */}
-        <div className="border-border bg-surface rounded-2xl border p-4 shadow-2xs">
-          <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-            <span>Watch Time</span>
-            <TvIcon sx={{ fontSize: 16, color: brandColor }} />
-          </div>
-          <div className="font-display text-foreground mt-1 text-xl font-bold sm:text-2xl">
-            {formatRuntime(stats.totalMinutes)}
-          </div>
-          <div className="text-muted mt-1 text-[11px] font-medium">Logged viewing duration</div>
-        </div>
-
-        {/* Card 4: Completion % */}
-        <div className="border-border bg-surface flex flex-col justify-between rounded-2xl border p-4 shadow-2xs">
-          <div>
-            <div className="text-muted flex items-center justify-between text-xs font-semibold tracking-wider uppercase">
-              <span>Completion</span>
-              <span className="font-bold" style={{ color: brandColor }}>
-                {stats.percent}%
-              </span>
-            </div>
-            <div className="font-display text-foreground mt-1 text-2xl font-extrabold sm:text-3xl">
+      {/* Unified Franchise Progress Bar */}
+      <section className="border-border bg-surface rounded-xl border p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-display text-heading text-2xl font-bold sm:text-3xl">
               {stats.percent}%
-            </div>
+            </span>
+            <span className="font-handwriting text-accent text-xl leading-none select-none">
+              watched so far
+            </span>
+            <span className="text-muted text-xs">
+              ({stats.watchedCount} of {stats.total}
+              {stats.remaining > 0 ? ` · ${stats.remaining} left` : ""})
+            </span>
           </div>
-          <div className="bg-background border-border mt-3 h-2 w-full overflow-hidden rounded-full border">
-            <div
-              className="h-full transition-all duration-500"
-              style={{
-                width: `${stats.percent}%`,
-                background: `linear-gradient(90deg, ${brandColor} 0%, #9B72CF 100%)`,
-              }}
-            />
+          <div className="text-muted flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span>
+              <strong className="text-heading font-mono font-semibold">
+                {currentInVaultCount}
+              </strong>{" "}
+              in vault
+            </span>
+            <span>
+              <strong className="text-heading font-mono font-semibold">
+                {formatRuntime(stats.totalMinutes)}
+              </strong>{" "}
+              logged
+            </span>
           </div>
+        </div>
+        <div className="bg-surface-elevated border-border-subtle mt-3 h-1.5 w-full overflow-hidden rounded-full border">
+          <div
+            className="h-full rounded-full transition-all duration-500"
+            style={{
+              width: `${stats.percent}%`,
+              backgroundColor: brandColor,
+            }}
+          />
         </div>
       </section>
 
       {/* Controls & Filter Bar */}
-      <section className="border-border bg-surface space-y-4 rounded-2xl border p-4 shadow-2xs">
+      <section className="border-border bg-surface/75 space-y-3 rounded-xl border p-3.5">
         <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
           <div className="relative w-full sm:w-80">
             <SearchIcon
@@ -716,8 +729,8 @@ export function FranchiseDashboard({
                     onClick={() => setStatusFilter(status)}
                     className={`rounded-lg px-2.5 py-1 text-xs capitalize transition-all ${
                       isActive
-                        ? "bg-surface text-foreground border-border border font-bold shadow-2xs"
-                        : "text-muted hover:text-foreground"
+                        ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                        : "text-muted hover:text-foreground border border-transparent"
                     }`}
                   >
                     {status}
@@ -741,9 +754,9 @@ export function FranchiseDashboard({
         {/* Sort Order Selector & Add Title Action */}
         <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted flex items-center gap-1 font-mono text-[11px] font-semibold tracking-wider uppercase">
+            <span className="text-muted flex items-center gap-1 text-xs font-medium">
               <SortIcon sx={{ fontSize: 14 }} />
-              Sort Order:
+              Sort:
             </span>
             <div className="bg-background border-border flex items-center rounded-xl border p-1 text-xs font-semibold">
               <button
@@ -751,8 +764,8 @@ export function FranchiseDashboard({
                 onClick={() => setSortBy("year-asc")}
                 className={`rounded-lg px-2.5 py-1 text-xs transition-all ${
                   sortBy === "year-asc"
-                    ? "bg-surface text-foreground border-border border font-bold shadow-2xs"
-                    : "text-muted hover:text-foreground"
+                    ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                    : "text-muted hover:text-foreground border border-transparent"
                 }`}
               >
                 Year (Oldest &uarr;)
@@ -762,8 +775,8 @@ export function FranchiseDashboard({
                 onClick={() => setSortBy("year-desc")}
                 className={`rounded-lg px-2.5 py-1 text-xs transition-all ${
                   sortBy === "year-desc"
-                    ? "bg-surface text-foreground border-border border font-bold shadow-2xs"
-                    : "text-muted hover:text-foreground"
+                    ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                    : "text-muted hover:text-foreground border border-transparent"
                 }`}
               >
                 Year (Newest &darr;)
@@ -773,8 +786,8 @@ export function FranchiseDashboard({
                 onClick={() => setSortBy("catalog")}
                 className={`rounded-lg px-2.5 py-1 text-xs transition-all ${
                   sortBy === "catalog"
-                    ? "bg-surface text-foreground border-border border font-bold shadow-2xs"
-                    : "text-muted hover:text-foreground"
+                    ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                    : "text-muted hover:text-foreground border border-transparent"
                 }`}
               >
                 Checklist Order
@@ -787,11 +800,11 @@ export function FranchiseDashboard({
               onClick={() => setIsErasOpen((prev) => !prev)}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
                 selectedEra !== "all" || isErasOpen
-                  ? "bg-surface text-foreground border-border font-bold shadow-2xs"
+                  ? "bg-primary/15 text-primary border-primary/35 font-semibold shadow-2xs"
                   : "bg-background border-border text-muted hover:text-foreground hover:border-primary/40"
               }`}
             >
-              <span className="font-mono text-[11px] tracking-wider uppercase">Era Filter</span>
+              <span className="text-xs font-semibold">Era filter</span>
               {selectedEra !== "all" && (
                 <span
                   className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
@@ -830,8 +843,8 @@ export function FranchiseDashboard({
         {isErasOpen && (
           <div className="animate-fade-in border-border space-y-2 border-t pt-3">
             <div className="flex items-center justify-between">
-              <span className="text-muted font-mono text-[11px] font-semibold tracking-wider uppercase">
-                Filter Era / Sub-Universe
+              <span className="text-muted text-xs font-semibold">
+                Filter by era
               </span>
               {selectedEra !== "all" && (
                 <button
@@ -875,7 +888,7 @@ export function FranchiseDashboard({
       {/* Continuous Flat Checklist View */}
       <section className="border-border bg-surface overflow-hidden rounded-2xl border shadow-2xs">
         {/* Table Header Bar */}
-        <div className="border-border bg-background/70 text-muted flex items-center justify-between border-b px-4 py-3 font-mono text-xs font-semibold tracking-wider uppercase sm:px-5">
+        <div className="border-border bg-background/70 text-muted flex items-center justify-between border-b px-4 py-3 text-xs font-medium sm:px-5">
           <div className="flex items-center gap-3">
             <span className="w-6 text-center">#</span>
             <span>Title & Details</span>
@@ -914,7 +927,7 @@ export function FranchiseDashboard({
                     <img
                       src={item.coverUrl}
                       alt={item.title}
-                      className="border-border/50 hidden h-11 w-7.5 shrink-0 rounded-sm border object-cover shadow-2xs sm:block"
+                      className="border-border/50 bg-surface-elevated hidden h-11 w-7.5 shrink-0 rounded-sm border object-cover shadow-2xs sm:block"
                       loading="lazy"
                     />
                   )}
@@ -950,9 +963,9 @@ export function FranchiseDashboard({
                         </span>
                       )}
 
-                      {/* Upcoming Mauve Badge */}
+                      {/* Upcoming Badge */}
                       {isUpcoming && (
-                        <span className="rounded-full border border-[#945398]/30 bg-[#945398]/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#945398] uppercase">
+                        <span className="border-primary/30 bg-primary/10 text-primary rounded-md border px-2 py-0.5 text-[10px] font-medium">
                           Upcoming
                         </span>
                       )}
@@ -997,7 +1010,7 @@ export function FranchiseDashboard({
                       className={`flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-all ${
                         item.tmdbId
                           ? "border-border bg-background text-muted hover:border-primary/50 hover:text-foreground"
-                          : "border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
+                          : "border-border bg-background text-muted hover:border-primary/40 hover:text-primary"
                       }`}
                     >
                       <LinkIcon sx={{ fontSize: 13 }} />
@@ -1038,8 +1051,8 @@ export function FranchiseDashboard({
                       onClick={() => toggleItemWatched(item)}
                       className="border-border hover:border-primary flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border-2 transition-all active:scale-90"
                       style={{
-                        backgroundColor: item.watched ? "#9B72CF" : "transparent",
-                        borderColor: item.watched ? "#9B72CF" : "var(--color-border)",
+                        backgroundColor: item.watched ? "var(--color-primary)" : "transparent",
+                        borderColor: item.watched ? "var(--color-primary)" : "var(--color-border)",
                       }}
                       aria-label={
                         item.watched
@@ -1094,15 +1107,15 @@ export function FranchiseDashboard({
         )}
       </section>
 
-      {/* AI Slate Sync Modal */}
+      {/* Slate Sync Modal */}
       {isAiModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div className="border-border bg-surface w-full max-w-2xl space-y-4 rounded-2xl border p-5 shadow-2xl sm:p-6">
             <div className="border-border flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
-                <AutoAwesomeIcon sx={{ fontSize: 20 }} className="text-[#8B6CE8]" />
+                <CalendarMonthIcon sx={{ fontSize: 20 }} className="text-primary" />
                 <h3 className="font-display text-foreground text-base font-bold sm:text-lg">
-                  AI Slate Assistant & Vault Sync
+                  Release Slate &amp; Vault Sync
                 </h3>
               </div>
               <button
@@ -1121,7 +1134,7 @@ export function FranchiseDashboard({
                   aiTab === "ai" ? "bg-primary/20 text-primary" : "text-muted hover:text-foreground"
                 }`}
               >
-                Gemini Slate Updates
+                Slate Updates
               </button>
               <button
                 onClick={() => setAiTab("markdown")}
@@ -1139,12 +1152,12 @@ export function FranchiseDashboard({
               <div className="space-y-4 text-xs">
                 {isPending ? (
                   <div className="flex flex-col items-center justify-center space-y-3 py-10">
-                    <AutoAwesomeIcon
-                      sx={{ fontSize: 32 }}
-                      className="animate-spin text-[#8B6CE8]"
+                    <SyncIcon
+                      sx={{ fontSize: 28 }}
+                      className="text-primary animate-spin"
                     />
                     <p className="text-muted text-xs">
-                      Checking official {universe.toUpperCase()} calendar with Gemini AI...
+                      Checking latest {universe.toUpperCase()} release dates...
                     </p>
                   </div>
                 ) : aiResult ? (
@@ -1157,8 +1170,8 @@ export function FranchiseDashboard({
                     {/* Discovered New Items */}
                     {aiResult.newItems.length > 0 && (
                       <div className="space-y-2">
-                        <div className="text-muted text-[11px] font-semibold tracking-wider uppercase">
-                          Newly Announced Titles
+                        <div className="text-muted text-xs font-semibold">
+                          Newly announced titles
                         </div>
                         <div className="space-y-2">
                           {aiResult.newItems.map((n, i) => (
@@ -1188,8 +1201,8 @@ export function FranchiseDashboard({
                     {/* Discovered Date Adjustments */}
                     {aiResult.dateUpdates.length > 0 && (
                       <div className="border-border space-y-2 border-t pt-2">
-                        <div className="text-muted text-[11px] font-semibold tracking-wider uppercase">
-                          Calendar Date Confirmations
+                        <div className="text-muted text-xs font-semibold">
+                          Calendar date updates
                         </div>
                         <div className="space-y-2">
                           {aiResult.dateUpdates.map((d, i) => (
@@ -1345,6 +1358,19 @@ export function FranchiseDashboard({
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingConfirm)}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        tone={pendingConfirm?.tone ?? "danger"}
+        isLoading={isPending}
+        onCancel={() => {
+          if (!isPending) setPendingConfirm(null)
+        }}
+        onConfirm={() => pendingConfirm?.onConfirm()}
+      />
     </div>
   )
 }
@@ -1510,8 +1536,8 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
                   onClick={() => setMediaType("movie")}
                   className={`rounded-lg px-2.5 py-1 transition-all ${
                     mediaType === "movie"
-                      ? "bg-surface text-foreground border-border border font-bold shadow-2xs"
-                      : "text-muted hover:text-foreground"
+                      ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                      : "text-muted hover:text-foreground border border-transparent"
                   }`}
                 >
                   Movie
@@ -1521,8 +1547,8 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
                   onClick={() => setMediaType("series")}
                   className={`rounded-lg px-2.5 py-1 transition-all ${
                     mediaType === "series"
-                      ? "bg-surface text-foreground border-border border font-bold shadow-2xs"
-                      : "text-muted hover:text-foreground"
+                      ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                      : "text-muted hover:text-foreground border border-transparent"
                   }`}
                 >
                   TV Series
@@ -1582,8 +1608,8 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
 
           {/* Results List */}
           <div className="space-y-2">
-            <div className="text-muted font-mono text-[11px] font-semibold tracking-wider uppercase">
-              Search Results {results.length > 0 && `(${results.length})`}
+            <div className="text-muted text-xs font-semibold">
+              Search results {results.length > 0 && `(${results.length})`}
             </div>
 
             {isSearching ? (

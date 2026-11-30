@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { Suspense } from "react"
+import { Suspense, ViewTransition } from "react"
 import type { Metadata } from "next"
 import { FranchisesIndexView, type FranchiseCardData } from "@/components/franchises/FranchisesIndexView"
 import { FranchisesIndexSkeleton } from "@/components/ui/Skeleton"
@@ -25,10 +25,16 @@ export const metadata: Metadata = {
 async function FranchisesHubLoader() {
   const allFranchises = await getAllFranchisesAction()
 
-  // Strict deduplication by ID
+  // Strict deduplication by ID, then by normalized name (keeps first occurrence)
   const franchiseMap = new Map<string, (typeof allFranchises)[0]>()
   allFranchises.forEach((f) => franchiseMap.set(f.id, f))
-  const uniqueFranchises = Array.from(franchiseMap.values())
+  const seenNames = new Set<string>()
+  const uniqueFranchises = Array.from(franchiseMap.values()).filter((f) => {
+    const key = f.name.trim().toLowerCase()
+    if (seenNames.has(key)) return false
+    seenNames.add(key)
+    return true
+  })
 
   const cardDataList: FranchiseCardData[] = await Promise.all(
     uniqueFranchises.map(async (f) => {
@@ -52,7 +58,11 @@ async function FranchisesHubLoader() {
     })
   )
 
-  return <FranchisesIndexView initialFranchises={cardDataList} />
+  return (
+    <ViewTransition enter="vault-content" default="none">
+      <FranchisesIndexView initialFranchises={cardDataList} />
+    </ViewTransition>
+  )
 }
 
 /**
@@ -60,7 +70,7 @@ async function FranchisesHubLoader() {
  */
 export default function FranchisesPage() {
   return (
-    <div className="animate-fade-in">
+    <div>
       <Suspense fallback={<FranchisesIndexSkeleton />}>
         <FranchisesHubLoader />
       </Suspense>

@@ -9,12 +9,11 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { VaultTooltip } from "@/components/ui/VaultTooltip"
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome"
+import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd"
+import SyncIcon from "@mui/icons-material/Sync"
 import CloseIcon from "@mui/icons-material/Close"
 import CheckIcon from "@mui/icons-material/Check"
 import ContentPasteIcon from "@mui/icons-material/ContentPaste"
-import EditIcon from "@mui/icons-material/Edit"
 import MovieIcon from "@mui/icons-material/Movie"
 import {
   generateFranchiseWithAIAction,
@@ -38,77 +37,54 @@ interface AddFranchiseModalProps {
 }
 
 /**
- * Quick-start preset franchises with curated titles and color themes.
+ * Quick-start preset franchises with curated titles and scope notes.
  */
 const PRESET_SUGGESTIONS = [
   {
-    name: "Marvel Cinematic Universe",
+    name: "Marvel Cinematic Universe & Multiverse",
     shortName: "Marvel",
-    color: "#8B6CE8",
     notes: "MCU phases, Marvel Television, SSU, Fox X-Men, and classic animation",
   },
   {
     name: "DC Universe",
     shortName: "DC",
-    color: "#7579E7",
     notes: "DCU, Elseworlds, DCEU, Arrowverse, and DC animated classics",
   },
   {
     name: "Star Wars",
     shortName: "Star Wars",
-    color: "#E5B842",
     notes: "Complete chronological canon and legends saga",
   },
   {
     name: "Wizarding World",
     shortName: "Wizarding World",
-    color: "#85144b",
     notes: "Harry Potter and Fantastic Beasts films",
   },
   {
     name: "Middle-earth",
     shortName: "Middle-earth",
-    color: "#2ECC40",
     notes: "The Lord of the Rings and The Hobbit in chronological order",
   },
   {
     name: "James Bond 007",
     shortName: "James Bond 007",
-    color: "#0074D9",
     notes: "EON Productions Bond films from Dr. No to No Time to Die",
   },
   {
     name: "Doctor Who",
     shortName: "Doctor Who",
-    color: "#00BCD4",
     notes: "Modern revival series and specials from 2005 onwards",
   },
   {
     name: "MonsterVerse",
     shortName: "MonsterVerse",
-    color: "#9B59B6",
     notes: "Godzilla and Kong cinematic universe",
   },
   {
     name: "Alien & Predator",
     shortName: "Alien & Predator",
-    color: "#607D8B",
     notes: "Complete Alien and Predator chronological timeline",
   },
-]
-
-/**
- * Suggested accent colors for franchise badge branding.
- */
-const COLOR_PALETTE = [
-  "#E5B842", // Star Wars Gold
-  "#85144b", // Wizarding Maroon
-  "#2ECC40", // Middle-earth Emerald
-  "#0074D9", // Bond Blue
-  "#00BCD4", // Sci-Fi Cyan
-  "#8B6CE8", // Violet
-  "#E74C3C", // Sith Red
-  "#E67E22", // Warm Amber
 ]
 
 /**
@@ -130,7 +106,7 @@ export function AddFranchiseModal({
   const [shortName, setShortName] = useState(editingFranchise?.shortName ?? "")
   const [shortNameEdited, setShortNameEdited] = useState(Boolean(editingFranchise))
   const [tagline, setTagline] = useState(editingFranchise?.tagline ?? "")
-  const [accentColor, setAccentColor] = useState(editingFranchise?.accentColor ?? "#E5B842")
+  const accentColor = editingFranchise?.accentColor ?? "#8B6CE8"
   const [notes, setNotes] = useState("")
   const [markdownText, setMarkdownText] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -141,7 +117,6 @@ export function AddFranchiseModal({
     setName(preset.name)
     setShortName(preset.shortName)
     setShortNameEdited(true)
-    setAccentColor(preset.color)
     setNotes(preset.notes)
   }
 
@@ -244,20 +219,14 @@ export function AddFranchiseModal({
         {/* Header */}
         <div className="border-border flex items-center justify-between border-b pb-3">
           <div className="flex items-center gap-2">
-            <div
-              className="flex h-8 w-8 items-center justify-center rounded-lg"
-              style={{ backgroundColor: `${accentColor}26`, color: accentColor }}
-            >
-              {isEditing ? <EditIcon sx={{ fontSize: 18 }} /> : <AutoAwesomeIcon sx={{ fontSize: 18 }} />}
-            </div>
             <div>
               <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
                 {isEditing ? "Edit Franchise" : "Add New Franchise"}
               </h2>
               <p className="text-muted text-xs">
                 {isEditing
-                  ? "Update the franchise title, badge label, tagline, or accent color."
-                  : "Create a viewing checklist with AI research or paste Markdown."}
+                  ? "Update the franchise title, badge label, or tagline."
+                  : "Auto-build a viewing checklist or paste your own Markdown."}
               </p>
             </div>
           </div>
@@ -282,8 +251,8 @@ export function AddFranchiseModal({
                   : "text-muted hover:text-foreground"
               }`}
             >
-              <AutoAwesomeIcon sx={{ fontSize: 14 }} />
-              <span>Generate with Gemini AI</span>
+              <PlaylistAddIcon sx={{ fontSize: 15 }} />
+              <span>Auto-Build</span>
             </button>
             <button
               type="button"
@@ -303,8 +272,8 @@ export function AddFranchiseModal({
         {/* Quick Presets (Create + AI Tab) */}
         {!isEditing && tab === "ai" && (
           <div className="space-y-1.5">
-            <label className="text-muted text-[11px] font-semibold tracking-wider uppercase">
-              Quick Suggestions
+            <label className="text-muted text-xs font-semibold">
+              Quick suggestions
             </label>
             <div className="flex flex-wrap gap-1.5">
               {PRESET_SUGGESTIONS.map((preset) => (
@@ -371,40 +340,6 @@ export function AddFranchiseModal({
           </div>
         )}
 
-        {/* Color Palette */}
-        <div className="space-y-1.5">
-          <label className="text-muted text-xs font-semibold">Accent Color</label>
-          <div className="flex items-center gap-2">
-            <div className="flex gap-1.5">
-              {COLOR_PALETTE.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setAccentColor(c)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border transition-transform hover:scale-105 active:scale-95"
-                  style={{
-                    backgroundColor: c,
-                    borderColor: accentColor === c ? "#ffffff" : "transparent",
-                  }}
-                >
-                  {accentColor === c && (
-                    <CheckIcon sx={{ fontSize: 14 }} className="text-white drop-shadow-sm" />
-                  )}
-                </button>
-              ))}
-            </div>
-            <VaultTooltip label="Custom Hex Color">
-              <input
-                type="color"
-                value={accentColor}
-                onChange={(e) => setAccentColor(e.target.value)}
-                className="h-7 w-8 cursor-pointer rounded-md border-0 bg-transparent p-0"
-                aria-label="Custom Hex Color"
-              />
-            </VaultTooltip>
-          </div>
-        </div>
-
         {/* AI Scope Notes (Create + AI Tab) */}
         {!isEditing && tab === "ai" && (
           <div className="space-y-1">
@@ -463,8 +398,8 @@ export function AddFranchiseModal({
               disabled={isLoading || !name.trim()}
               className="bg-primary hover:bg-primary/90 text-primary-fg flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
             >
-              <AutoAwesomeIcon sx={{ fontSize: 15 }} className={isLoading ? "animate-spin" : ""} />
-              <span>{isLoading ? "Generating with Gemini..." : "Generate & Add Franchise"}</span>
+              <SyncIcon sx={{ fontSize: 15 }} className={isLoading ? "animate-spin" : ""} />
+              <span>{isLoading ? "Building checklist..." : "Build & Add Franchise"}</span>
             </button>
           ) : (
             <button
