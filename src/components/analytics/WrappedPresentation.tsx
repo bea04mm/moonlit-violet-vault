@@ -6,7 +6,7 @@
  */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, ViewTransition } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import type { VaultWrappedData } from "@/lib/services/mediaService"
 import PlayArrowIcon from "@mui/icons-material/PlayArrow"
@@ -84,7 +84,7 @@ export function WrappedPresentation({ data }: Props) {
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.2, duration: 0.6 }}
-        className="font-display text-foreground text-4xl leading-tight font-semibold tracking-tight md:text-6xl"
+        className="font-display text-heading text-4xl leading-tight font-semibold tracking-tight md:text-6xl"
       >
         {data.year} <br />
         <span className="text-primary font-normal">Vault Wrapped</span>
@@ -95,7 +95,7 @@ export function WrappedPresentation({ data }: Props) {
         transition={{ delay: 0.5 }}
         className="text-muted max-w-md font-sans text-base sm:text-lg"
       >
-        A curated review of the books, movies, series, and dishes that shaped your year.
+        A look back at the books, movies, series, and recipes from my year.
       </motion.p>
       <motion.button
         initial={{ opacity: 0, y: 10 }}
@@ -116,9 +116,9 @@ export function WrappedPresentation({ data }: Props) {
       <motion.h2
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="font-display text-foreground text-2xl font-semibold tracking-tight md:text-4xl"
+        className="font-display text-heading text-2xl font-semibold tracking-tight md:text-4xl"
       >
-        Completed experiences this year: <br />
+        Finished this year: <br />
         <span className="text-primary mt-3 block font-mono text-5xl font-semibold md:text-7xl">
           {data.totalFinished}
         </span>
@@ -145,9 +145,7 @@ export function WrappedPresentation({ data }: Props) {
             >
               <div className="text-primary mb-1.5">{item.icon}</div>
               <div className="text-foreground font-mono text-2xl font-semibold">{item.count}</div>
-              <div className="text-muted mt-0.5 font-mono text-xs tracking-wider uppercase">
-                {item.label}
-              </div>
+              <div className="text-muted mt-0.5 text-xs font-medium">{item.label}</div>
             </motion.div>
           ))}
       </div>
@@ -161,9 +159,9 @@ export function WrappedPresentation({ data }: Props) {
       <motion.h2
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="font-display text-foreground text-2xl leading-tight font-semibold tracking-tight md:text-4xl"
+        className="font-display text-heading text-2xl leading-tight font-semibold tracking-tight md:text-4xl"
       >
-        Time dedicated to your catalog
+        Time logged this year
       </motion.h2>
 
       <div className="relative z-30 w-full max-w-md space-y-3.5 text-left">
@@ -199,7 +197,7 @@ export function WrappedPresentation({ data }: Props) {
               {data.booksPages.toLocaleString()}{" "}
               <span className="text-muted font-sans text-sm font-normal">pages</span>
             </div>
-            <div className="text-muted mt-0.5 text-xs">Read across literary discoveries</div>
+            <div className="text-muted mt-0.5 text-xs">Pages read this year</div>
           </div>
         </motion.div>
       </div>
@@ -213,7 +211,7 @@ export function WrappedPresentation({ data }: Props) {
       <motion.h2
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="font-display text-foreground text-2xl font-semibold tracking-tight md:text-4xl"
+        className="font-display text-heading text-2xl font-semibold tracking-tight md:text-4xl"
       >
         Top genres & categories
       </motion.h2>
@@ -253,11 +251,13 @@ export function WrappedPresentation({ data }: Props) {
       <motion.h2
         initial={{ opacity: 0, y: -15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="font-display text-foreground text-2xl leading-tight font-semibold tracking-tight md:text-4xl"
+        className="font-display text-heading text-2xl leading-tight font-semibold tracking-tight md:text-4xl"
       >
-        Top discoveries of the year
+        Highest rated this year
       </motion.h2>
-      <p className="text-muted mx-auto max-w-sm text-xs">Highest rated selections.</p>
+      <p className="font-handwriting text-accent mx-auto max-w-sm text-2xl select-none">
+        my standouts
+      </p>
 
       <div className="mt-2 grid w-full max-w-xl grid-cols-3 gap-3">
         {data.topItems.length > 0 ? (
@@ -307,9 +307,9 @@ export function WrappedPresentation({ data }: Props) {
       <motion.h2
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="font-display text-foreground text-2xl font-semibold tracking-tight md:text-3xl"
+        className="font-display text-heading text-2xl font-semibold tracking-tight md:text-3xl"
       >
-        Your Year in Summary
+        Year in Summary
       </motion.h2>
 
       <motion.div
@@ -319,9 +319,14 @@ export function WrappedPresentation({ data }: Props) {
         className="bg-surface border-border w-full max-w-xs rounded-xl border p-6 text-left shadow-lg sm:p-7"
       >
         <div className="border-border mb-5 flex items-baseline justify-between border-b pb-3">
-          <span className="font-display text-foreground text-base font-semibold">
-            Vault Wrapped
-          </span>
+          <div className="flex items-baseline gap-2">
+            <span className="font-display text-foreground text-base font-semibold">
+              Vault Wrapped
+            </span>
+            <span className="font-handwriting text-accent text-base leading-none select-none">
+              logged
+            </span>
+          </div>
           <span className="text-primary font-mono text-xs">{data.year}</span>
         </div>
 
@@ -356,7 +361,8 @@ export function WrappedPresentation({ data }: Props) {
   ]
 
   return (
-    <div className="bg-background fixed inset-0 z-50 flex flex-col overflow-hidden">
+    <ViewTransition enter="vault-content" default="none">
+      <div className="bg-background fixed inset-0 z-50 flex flex-col overflow-hidden">
       {/* Progress Bars */}
       <div className="absolute top-4 right-4 left-4 z-50 flex gap-1.5">
         {slides.map((_, i) => (
@@ -410,5 +416,6 @@ export function WrappedPresentation({ data }: Props) {
         Close (Esc)
       </button>
     </div>
+    </ViewTransition>
   )
 }

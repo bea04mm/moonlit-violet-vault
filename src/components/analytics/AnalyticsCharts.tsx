@@ -103,13 +103,13 @@ export function AnalyticsCharts({ data }: Props) {
   )
 
   return (
-    <div className="animate-fade-in space-y-6">
+    <div className="space-y-6">
       {/* Vault Wrapped Launcher */}
       <Link href={`/wrapped?year=${currentYear}`} className="group block">
-        <div className="bg-surface hover:bg-surface-hover border-border hover:border-primary shadow-card hover:shadow-card-hover flex items-center justify-between rounded-xl border p-5 transition-all duration-300 hover:-translate-y-0.5 sm:p-6">
+        <div className="bg-surface hover:bg-surface-hover border-border hover:border-primary shadow-card flex items-center justify-between rounded-xl border p-5 transition-colors duration-200 sm:p-6">
           <div className="flex flex-col">
             <div className="mb-1 flex items-baseline gap-2">
-              <h2 className="font-display text-foreground group-hover:text-primary text-xl font-semibold tracking-tight transition-colors sm:text-2xl">
+              <h2 className="font-display text-heading group-hover:text-primary text-xl font-semibold tracking-tight transition-colors sm:text-2xl">
                 {currentYear} Vault Wrapped
               </h2>
               <span className="font-handwriting text-accent text-base select-none">
@@ -117,7 +117,7 @@ export function AnalyticsCharts({ data }: Props) {
               </span>
             </div>
             <p className="text-muted max-w-sm text-xs">
-              Discover your top discoveries, genres, and reading & viewing time for the year.
+              Top picks, genres, and time logged this year.
             </p>
           </div>
           <div className="bg-primary hidden h-9 w-9 items-center justify-center rounded-full text-sm font-semibold text-white transition-transform group-hover:scale-105 sm:flex">
@@ -126,29 +126,32 @@ export function AnalyticsCharts({ data }: Props) {
         </div>
       </Link>
 
-      {/* Time Invested Row */}
+      {/* Time Invested Summary Strip */}
       <section className="pt-2">
-        <h2 className="text-muted mb-3 font-mono text-[11px] font-semibold tracking-wider uppercase">
-          Time Invested
-        </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatBox
+        <div className="mb-3 flex items-baseline gap-2.5">
+          <h2 className="text-heading text-sm font-semibold">Time invested</h2>
+          <span className="font-handwriting text-accent text-lg leading-none select-none">
+            across everything
+          </span>
+        </div>
+        <div className="bg-surface border-border shadow-card divide-border grid grid-cols-2 divide-x divide-y rounded-xl border sm:grid-cols-4 sm:divide-y-0">
+          <StatSegment
             label="Movies"
             value={`${data.timeInvested.moviesHours}h`}
             icon={<MovieIcon fontSize="small" />}
           />
-          <StatBox
+          <StatSegment
             label="Series"
             value={`${data.timeInvested.seriesHours}h`}
             icon={<TvIcon fontSize="small" />}
           />
-          <StatBox
-            label="Books (Time)"
+          <StatSegment
+            label="Books (time)"
             value={`${data.timeInvested.booksHours}h`}
             icon={<AccessTimeIcon fontSize="small" />}
           />
-          <StatBox
-            label="Books (Pages)"
+          <StatSegment
+            label="Books (pages)"
             value={data.timeInvested.booksPages.toString()}
             icon={<MenuBookIcon fontSize="small" />}
           />
@@ -157,16 +160,17 @@ export function AnalyticsCharts({ data }: Props) {
 
       {/* Charts Row */}
       <section>
-        <h2 className="text-muted mt-6 mb-3 font-mono text-[11px] font-semibold tracking-wider uppercase">
-          Distributions
-        </h2>
+        <div className="mt-6 mb-3 flex items-baseline gap-2.5">
+          <h2 className="text-heading text-sm font-semibold">Distributions</h2>
+          <span className="font-handwriting text-accent text-lg leading-none select-none">
+            shelf mix
+          </span>
+        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Library Distribution (Donut Chart) */}
-          <div className="bg-surface hover:bg-surface-hover border-border hover:border-primary/40 shadow-card flex flex-col justify-between rounded-xl border p-5 transition-all duration-300 ease-out hover:shadow-md">
+          <div className="bg-surface border-border shadow-card flex flex-col justify-between rounded-xl border p-5">
             <div>
-              <h3 className="text-foreground mb-4 font-mono text-xs font-semibold tracking-wider uppercase">
-                Library Breakdown
-              </h3>
+              <h3 className="text-foreground mb-4 text-xs font-semibold">Vault breakdown</h3>
               <div className="relative h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -179,6 +183,7 @@ export function AnalyticsCharts({ data }: Props) {
                       paddingAngle={4}
                       dataKey="value"
                       stroke="transparent"
+                      isAnimationActive={false}
                     >
                       {libraryDistribution.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.fill} />
@@ -188,12 +193,10 @@ export function AnalyticsCharts({ data }: Props) {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-1">
-                  <span className="font-display text-foreground text-2xl font-semibold tracking-tight">
+                  <span className="font-display text-heading text-2xl font-semibold tracking-tight">
                     {totalLibraryItems}
                   </span>
-                  <span className="text-muted font-mono text-[10px] tracking-wider uppercase">
-                    vault items
-                  </span>
+                  <span className="text-muted text-[11px]">vault items</span>
                 </div>
               </div>
             </div>
@@ -215,11 +218,9 @@ export function AnalyticsCharts({ data }: Props) {
           </div>
 
           {/* Status Distribution (Bar Chart) */}
-          <div className="bg-surface hover:bg-surface-hover border-border hover:border-primary/40 shadow-card flex flex-col justify-between rounded-xl border p-5 transition-all duration-300 ease-out hover:shadow-md">
+          <div className="bg-surface border-border shadow-card flex flex-col justify-between rounded-xl border p-5">
             <div>
-              <h3 className="text-foreground mb-4 font-mono text-xs font-semibold tracking-wider uppercase">
-                Status Overview
-              </h3>
+              <h3 className="text-foreground mb-4 text-xs font-semibold">Status overview</h3>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
@@ -249,7 +250,7 @@ export function AnalyticsCharts({ data }: Props) {
                       content={<CustomTooltip />}
                       cursor={{ fill: "rgba(180, 112, 255, 0.08)", radius: 6 }}
                     />
-                    <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                    <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={48} isAnimationActive={false}>
                       {statusDistribution.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.fill} />
                       ))}
@@ -281,22 +282,24 @@ export function AnalyticsCharts({ data }: Props) {
 }
 
 /**
- * Reusable component for displaying an individual statistic in a stylized box.
- * Features an icon, the primary value, and a descriptive label.
- *
- * @param props - The properties for the StatBox component.
- * @param props.label - A short description of the statistic.
- * @param props.value - The statistic's value (e.g., hours or count).
- * @param props.icon - The Material UI icon element to display.
+ * Compact stat segment rendered inside the unified Time Invested bar.
  */
-function StatBox({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+function StatSegment({
+  label,
+  value,
+  icon,
+}: {
+  label: string
+  value: string
+  icon: React.ReactNode
+}) {
   return (
-    <div className="bg-surface hover:bg-surface-hover border-border hover:border-primary shadow-card hover:shadow-card-hover flex flex-col justify-between rounded-xl border p-4 transition-all duration-300 ease-out hover:-translate-y-0.5">
+    <div className="flex flex-col justify-between p-4">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-muted text-xs">{label}</span>
-        <span className="text-primary">{icon}</span>
+        <span className="text-muted text-xs font-medium">{label}</span>
+        <span className="text-primary/80">{icon}</span>
       </div>
-      <p className="font-display text-foreground font-mono text-2xl font-semibold tracking-tight">
+      <p className="font-display text-heading font-mono text-2xl font-semibold tracking-tight">
         {value}
       </p>
     </div>

@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { Suspense } from "react"
+import { Suspense, ViewTransition } from "react"
 import type { Metadata } from "next"
 import { getAnalyticsData } from "@/lib/services/mediaService"
 import { AnalyticsCharts } from "@/components/analytics/AnalyticsCharts"
@@ -28,7 +28,11 @@ async function AnalyticsContent() {
    * Vault-wide analytics data fetched from the media service.
    */
   const data = await getAnalyticsData()
-  return <AnalyticsCharts data={data} />
+  return (
+    <ViewTransition enter="vault-content" default="none">
+      <AnalyticsCharts data={data} />
+    </ViewTransition>
+  )
 }
 
 /**
@@ -36,11 +40,11 @@ async function AnalyticsContent() {
  */
 export default function AnalyticsPage() {
   return (
-    <div className="animate-fade-in space-y-8">
+    <div className="space-y-8">
       <PageHeader
         title="Analytics"
-        accent="insights & habits"
-        description="A deep dive into your library distribution and time invested."
+        accent="stats & time"
+        description="Vault breakdown and time logged across my collection."
       />
 
       <Suspense fallback={<AnalyticsSkeleton />}>
