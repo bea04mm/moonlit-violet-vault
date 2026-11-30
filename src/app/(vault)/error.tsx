@@ -25,17 +25,12 @@ export default function VaultError({
     <div className="animate-fade-in bg-background relative flex min-h-[70vh] flex-col items-center justify-center overflow-hidden p-6 text-center">
       <div className="relative z-10 flex max-w-sm flex-col items-center">
         <div className="bg-surface border-border mb-6 flex h-16 w-16 items-center justify-center rounded-xl border text-rose-500 shadow-xs dark:text-rose-400">
-          <ErrorOutlinedIcon
-            sx={{ fontSize: 32, color: "#f43f5e !important", fill: "#f43f5e !important" }}
-          />
+          <ErrorOutlinedIcon sx={{ fontSize: 32 }} />
         </div>
 
-        <div className="mb-2 flex items-baseline gap-2">
-          <h1 className="font-display text-foreground text-4xl font-semibold tracking-tight">
-            500
-          </h1>
-          <span className="font-handwriting text-accent text-lg select-none">system glitch</span>
-        </div>
+        <h1 className="font-display text-heading mb-2 text-4xl font-semibold tracking-tight">
+          500
+        </h1>
 
         <h2 className="text-foreground mb-2 text-sm font-semibold">Something went wrong</h2>
 
@@ -47,13 +42,9 @@ export default function VaultError({
 
         <button
           onClick={() => unstable_retry()}
-          className="bg-primary flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:opacity-90"
+          className="bg-primary text-primary-fg flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold shadow-sm transition-all hover:opacity-90"
         >
-          <RefreshIcon
-            fontSize="small"
-            className="text-white"
-            sx={{ color: "#ffffff !important", fill: "#ffffff !important" }}
-          />
+          <RefreshIcon fontSize="small" />
           Try Again
         </button>
       </div>

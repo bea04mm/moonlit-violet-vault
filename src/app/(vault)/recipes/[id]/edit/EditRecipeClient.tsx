@@ -7,7 +7,7 @@
  */
 "use client"
 
-import { useState } from "react"
+import { useState, ViewTransition } from "react"
 import { useRouter } from "next/navigation"
 import { updateMediaProgress } from "@/lib/actions/mediaActions"
 import type { MediaItem } from "@/lib/supabase/database.types"
@@ -70,7 +70,8 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
   }
 
   return (
-    <div className="animate-fade-in mx-auto max-w-2xl space-y-6 py-2">
+    <ViewTransition enter="vault-content" default="none">
+      <div className="mx-auto max-w-2xl space-y-6 py-2">
       <PageHeader
         title="Edit Recipe"
         accent="adjust ingredients"
@@ -158,5 +159,6 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
         </div>
       </form>
     </div>
+    </ViewTransition>
   )
 }

@@ -5,6 +5,7 @@
  */
 import { Suspense } from "react"
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import { getMediaList } from "@/lib/services/mediaService"
 import { TabbedDashboard, TabbedDashboardLoading } from "@/components/media/TabbedDashboard"
 
@@ -42,9 +43,13 @@ async function RecipesList() {
 /**
  * Recipe gallery page — RSC, fetches and renders the recipe list server-side.
  */
-export default function RecipesPage() {
+export default async function RecipesPage() {
+  const cookieStore = await cookies()
+  const savedView = cookieStore.get("vault-view-recipe")?.value
+  const initialViewMode = savedView === "list" ? "list" : "shelf"
+
   return (
-    <div className="animate-fade-in">
+    <div>
       <Suspense
         fallback={
           <TabbedDashboardLoading
@@ -52,6 +57,7 @@ export default function RecipesPage() {
             title="Recipes"
             accent="cookbook"
             description="Culinary collection & kitchen notes."
+            initialViewMode={initialViewMode}
           />
         }
       >

@@ -48,20 +48,20 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <NightlightIcon sx={{ fontSize: 38 }} />
           </div>
           <div className="mb-1 flex items-baseline justify-center gap-2">
-            <h1 className="font-display text-foreground text-2xl font-semibold tracking-tight">
+            <h1 className="font-display text-heading text-2xl font-semibold tracking-tight">
               Moonlit Violet Vault
             </h1>
             <span className="font-handwriting text-accent text-base select-none">
-              private sanctuary
+              personal vault
             </span>
           </div>
-          <p className="text-muted text-xs">Personal media catalog & journal</p>
+          <p className="text-muted text-xs">Movies, series, books &amp; recipes</p>
         </div>
 
         {/* Card */}
-        <div className="bg-surface border-border flex flex-col gap-5 rounded-xl border p-6 shadow-xl sm:p-7">
+        <div className="bg-surface border-border shadow-card flex flex-col gap-5 rounded-xl border p-6 sm:p-7">
           <div className="text-center">
-            <h2 className="text-foreground mb-1 text-base font-semibold">Sign in to your Vault</h2>
+            <h2 className="text-foreground mb-1 text-base font-semibold">Sign in to the Vault</h2>
             <p className="text-muted text-xs">Continue with an authorised Google account.</p>
           </div>
 

@@ -46,7 +46,7 @@ export default function NewRecipePage() {
       <PageHeader
         title="Write a Recipe"
         accent="kitchen notes"
-        description="Manually enter a recipe into your personal vault cookbook."
+        description="Add a recipe directly to my vault."
       />
 
       <form

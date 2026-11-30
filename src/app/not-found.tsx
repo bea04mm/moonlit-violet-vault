@@ -24,28 +24,21 @@ export default function NotFound() {
           <NightlightIcon sx={{ fontSize: 32 }} />
         </div>
 
-        <div className="mb-2 flex items-baseline gap-2">
-          <h1 className="font-display text-foreground text-4xl font-semibold tracking-tight">
-            404
-          </h1>
-          <span className="font-handwriting text-accent text-lg select-none">lost page</span>
-        </div>
+        <h1 className="font-display text-heading mb-2 text-4xl font-semibold tracking-tight">
+          404
+        </h1>
 
         <h2 className="text-foreground mb-2 text-sm font-semibold">Item not found in vault</h2>
 
         <p className="text-muted mb-8 text-xs leading-relaxed">
-          The requested page or record could not be found in your catalog.
+          The requested page or record could not be found in the vault.
         </p>
 
         <Link
           href="/"
-          className="bg-primary flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:opacity-90"
+          className="bg-primary text-primary-fg flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold shadow-sm transition-all hover:opacity-90"
         >
-          <ArrowBackIcon
-            fontSize="small"
-            className="text-white"
-            sx={{ color: "#ffffff !important", fill: "#ffffff !important" }}
-          />
+          <ArrowBackIcon fontSize="small" />
           Back to Vault
         </Link>
       </div>
