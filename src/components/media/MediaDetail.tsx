@@ -5,7 +5,7 @@
  */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, ViewTransition } from "react"
 import Image from "next/image"
 import type { MediaItem, MediaStatus, ReadingSession } from "@/lib/supabase/database.types"
 import { Badge } from "@/components/ui/Badge"
@@ -116,8 +116,25 @@ export function MediaDetail({ item }: MediaDetailProps) {
   }
 
   return (
-    <article className="animate-fade-in relative flex min-h-[calc(100vh-4rem)] flex-col">
-      {/* Main Content */}
+    <ViewTransition enter="vault-content" default="none">
+      <article className="relative flex min-h-[calc(100vh-4rem)] flex-col overflow-x-clip">
+        {/* Atmospheric cover backdrop wash */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 overflow-hidden"
+        >
+          <Image
+            src={coverSrc}
+            alt=""
+            fill
+            sizes="100vw"
+            unoptimized
+            className="scale-110 object-cover opacity-20 blur-3xl dark:opacity-25"
+          />
+          <div className="from-background/20 via-background/75 to-background absolute inset-0 bg-linear-to-b" />
+        </div>
+
+        {/* Main Content */}
       <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-2 pb-24 sm:px-6 md:pb-6 lg:py-4">
         {/* Unified Top Navigation & Action Toolbar */}
         <div className="flex w-full items-center justify-between">
@@ -148,7 +165,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
         <div className="flex w-full flex-col items-start gap-8 md:flex-row lg:gap-16">
           {/* Left Column: Cover & Primary Item Actions */}
           <div className="flex w-full shrink-0 flex-col gap-5 md:w-1/3 lg:w-1/4">
-            <div className="border-border bg-surface relative aspect-2/3 w-full overflow-hidden rounded-xl border shadow-md">
+            <div className="border-border bg-surface-elevated relative aspect-2/3 w-full overflow-hidden rounded-xl border shadow-md">
               <Image
                 src={coverSrc}
                 alt={`Cover for ${item.title}`}
@@ -238,7 +255,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
           {/* Right Column: Details */}
           <div className="flex w-full flex-1 flex-col gap-6">
             <div>
-              <h1 className="font-display text-gradient-violet mb-2 text-3xl leading-tight font-bold tracking-tight md:text-4xl lg:text-5xl">
+              <h1 className="font-display text-heading mb-2 text-3xl leading-tight font-bold tracking-tight md:text-4xl lg:text-5xl">
                 {item.title}
               </h1>
 
@@ -321,74 +338,70 @@ export function MediaDetail({ item }: MediaDetailProps) {
               </div>
             )}
 
-            {/* Progress Display Grid - Always Visible */}
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {item.type === "book" && item.pages_read > 0 && (
-                <div className="bg-surface border-border flex flex-col items-center justify-center rounded-xl border p-3.5 text-center">
-                  <span className="text-primary mb-1 font-mono text-[10px] tracking-wider uppercase">
-                    Pages Read
-                  </span>
-                  <span className="text-foreground text-xl font-bold">{item.pages_read}</span>
-                  {item.total_pages && (
-                    <span className="text-muted mt-0.5 text-[11px]">of {item.total_pages}</span>
-                  )}
-                </div>
-              )}
-              {item.type === "book" && item.reading_time_minutes > 0 && (
-                <div className="bg-surface border-border flex flex-col items-center justify-center rounded-xl border p-3.5 text-center">
-                  <span className="text-primary mb-1 font-mono text-[10px] tracking-wider uppercase">
-                    Reading Time
-                  </span>
-                  <span className="text-foreground text-xl font-bold">
-                    {item.reading_time_minutes}m
-                  </span>
-                </div>
-              )}
-              {item.type === "series" && (
-                <>
-                  <div className="bg-surface border-border flex flex-col items-center justify-center rounded-xl border p-3.5 text-center">
-                    <span className="text-primary mb-1 font-mono text-[10px] tracking-wider uppercase">
-                      Episodes
-                    </span>
-                    <span className="text-foreground text-xl font-bold">
-                      {item.episodes_seen || 0}
-                    </span>
-                    {item.episode_count && (
-                      <span className="text-muted mt-0.5 text-[11px]">of {item.episode_count}</span>
+            {/* Unified Progress Strip */}
+            {((item.type === "book" && (item.pages_read > 0 || item.reading_time_minutes > 0)) ||
+              item.type === "series" ||
+              (item.type === "movie" && item.runtime_minutes)) && (
+              <div className="border-border bg-surface/85 divide-border mt-2 grid grid-cols-2 divide-x divide-y rounded-xl border sm:inline-grid sm:auto-cols-fr sm:grid-flow-col sm:divide-y-0">
+                {item.type === "book" && item.pages_read > 0 && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                    <span className="text-muted mb-0.5 text-xs font-medium">Pages read</span>
+                    <span className="text-heading font-mono text-xl font-bold">{item.pages_read}</span>
+                    {item.total_pages && (
+                      <span className="text-muted text-[11px]">of {item.total_pages}</span>
                     )}
                   </div>
-                  {item.season_count && item.season_count > 0 && (
-                    <div className="bg-surface border-border flex flex-col items-center justify-center rounded-xl border p-3.5 text-center">
-                      <span className="text-primary mb-1 font-mono text-[10px] tracking-wider uppercase">
-                        Seasons
+                )}
+                {item.type === "book" && item.reading_time_minutes > 0 && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                    <span className="text-muted mb-0.5 text-xs font-medium">Reading time</span>
+                    <span className="text-heading font-mono text-xl font-bold">
+                      {item.reading_time_minutes}m
+                    </span>
+                  </div>
+                )}
+                {item.type === "series" && (
+                  <>
+                    <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                      <span className="text-muted mb-0.5 text-xs font-medium">Episodes</span>
+                      <span className="text-heading font-mono text-xl font-bold">
+                        {item.episodes_seen || 0}
                       </span>
-                      <span className="text-foreground text-xl font-bold">{item.season_count}</span>
+                      {item.episode_count && (
+                        <span className="text-muted text-[11px]">of {item.episode_count}</span>
+                      )}
                     </div>
-                  )}
-                  {item.episode_count && item.episode_count > 0 && (
-                    <div className="bg-surface border-border flex flex-col items-center justify-center rounded-xl border p-3.5 text-center">
-                      <span className="text-primary mb-1 font-mono text-[10px] tracking-wider uppercase">
-                        Progress
-                      </span>
-                      <span className="text-foreground text-xl font-bold">
-                        {Math.round(((item.episodes_seen || 0) / item.episode_count) * 100)}%
-                      </span>
-                    </div>
-                  )}
-                </>
-              )}
-              {item.type === "movie" && item.runtime_minutes && (
-                <div className="bg-surface border-border flex flex-col items-center justify-center rounded-xl border p-3.5 text-center">
-                  <span className="text-primary mb-1 font-mono text-[10px] tracking-wider uppercase">
-                    Runtime
-                  </span>
-                  <span className="text-foreground text-xl font-bold">{item.runtime_minutes}m</span>
-                </div>
-              )}
-            </div>
+                    {item.season_count && item.season_count > 0 && (
+                      <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                        <span className="text-muted mb-0.5 text-xs font-medium">Seasons</span>
+                        <span className="text-heading font-mono text-xl font-bold">
+                          {item.season_count}
+                        </span>
+                      </div>
+                    )}
+                    {item.episode_count && item.episode_count > 0 && (
+                      <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                        <span className="text-muted mb-0.5 text-xs font-medium">Progress</span>
+                        <span className="text-heading font-mono text-xl font-bold">
+                          {Math.round(((item.episodes_seen || 0) / item.episode_count) * 100)}%
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )}
+                {item.type === "movie" && item.runtime_minutes && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                    <span className="text-muted mb-0.5 text-xs font-medium">Runtime</span>
+                    <span className="text-heading font-mono text-xl font-bold">
+                      {item.runtime_minutes}m
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Tabs Navigation */}
-            <div className="border-border mt-6 flex gap-6 border-b">
+            <div className="border-border mt-4 flex gap-6 border-b">
               <button
                 onClick={() => setActiveTab("overview")}
                 className={`relative -mb-px cursor-pointer border-b-2 pb-3 text-xs font-semibold transition-all ${
@@ -416,13 +429,16 @@ export function MediaDetail({ item }: MediaDetailProps) {
             {/* Tab Content */}
             <div className="mt-4">
               {activeTab === "overview" && (
-                <div className="animate-fade-in space-y-8">
+                <div className="space-y-8">
                   {/* Synopsis */}
                   {item.synopsis && (
                     <div className="max-w-none">
-                      <h3 className="text-primary mb-2 font-mono text-sm font-semibold tracking-wider uppercase">
-                        Synopsis
-                      </h3>
+                      <div className="mb-2 flex items-baseline gap-2">
+                        <h3 className="text-heading text-sm font-semibold">Synopsis</h3>
+                        <span className="font-handwriting text-accent text-lg leading-none select-none">
+                          storyline
+                        </span>
+                      </div>
                       <div className="text-foreground/90 text-sm leading-relaxed md:text-base">
                         <ReactMarkdown
                           components={{
@@ -445,9 +461,12 @@ export function MediaDetail({ item }: MediaDetailProps) {
                     <div className="space-y-6">
                       {item.ingredients && item.ingredients.length > 0 && (
                         <div className="max-w-none">
-                          <h3 className="text-primary mb-2.5 font-mono text-sm font-semibold tracking-wider uppercase">
-                            Ingredients
-                          </h3>
+                          <div className="mb-2.5 flex items-baseline gap-2">
+                            <h3 className="text-heading text-sm font-semibold">Ingredients</h3>
+                            <span className="font-handwriting text-accent text-lg leading-none select-none">
+                              from the kitchen
+                            </span>
+                          </div>
                           <ul className="text-foreground/90 list-disc space-y-1.5 pl-5 text-sm md:text-base">
                             {item.ingredients.map((ing, i) => (
                               <li key={i}>{ing}</li>
@@ -457,7 +476,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
                       )}
                       {item.instructions && item.instructions.length > 0 && (
                         <div className="max-w-none">
-                          <h3 className="text-primary mb-2.5 font-mono text-sm font-semibold tracking-wider uppercase">
+                          <h3 className="text-heading mb-2.5 text-sm font-semibold">
                             Instructions
                           </h3>
                           <div className="text-foreground/90 space-y-3.5 text-sm leading-relaxed md:text-base">
@@ -540,7 +559,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
                                   </div>
                                 </div>
                                 {session.notes && (
-                                  <p className="text-muted font-handwriting mt-1 text-sm text-xs leading-relaxed italic">
+                                  <p className="text-muted font-handwriting mt-1 text-base leading-relaxed italic">
                                     &ldquo;{session.notes}&rdquo;
                                   </p>
                                 )}
@@ -591,8 +610,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
               )}
 
               {activeTab === "progress" && (
-                <div className="animate-fade-in -mt-8">
-                  {/* We apply a negative top margin because ProgressLogger has an mt-8 baked in, or we just let it be. */}
+                <div className="animate-fade-in">
                   <ProgressLogger
                     item={item}
                     status={currentStatus}
@@ -605,5 +623,6 @@ export function MediaDetail({ item }: MediaDetailProps) {
         </div>
       </div>
     </article>
+    </ViewTransition>
   )
 }

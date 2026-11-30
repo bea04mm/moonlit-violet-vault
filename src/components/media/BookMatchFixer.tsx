@@ -12,6 +12,7 @@ import { useState } from "react"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { useRouter } from "next/navigation"
 import SearchIcon from "@mui/icons-material/Search"
+import CloseIcon from "@mui/icons-material/Close"
 import Image from "next/image"
 import {
   updateMediaProgress,
@@ -145,7 +146,7 @@ export function BookMatchFixer({ item }: { item: MediaItem }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/25 hover:border-primary/50 shadow-card hover:shadow-card-hover mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-semibold transition-all hover:text-white"
+        className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 hover:border-primary/50 mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-semibold shadow-xs transition-colors"
       >
         <SearchIcon fontSize="small" className="opacity-80" />
         Edit Cover / Match
@@ -168,7 +169,7 @@ export function BookMatchFixer({ item }: { item: MediaItem }) {
                   className="text-muted hover:text-foreground cursor-pointer rounded-md p-1 text-xs"
                   aria-label="Close dialog"
                 >
-                  ✕
+                  <CloseIcon sx={{ fontSize: 16 }} />
                 </button>
               </VaultTooltip>
             </div>
@@ -202,8 +203,8 @@ export function BookMatchFixer({ item }: { item: MediaItem }) {
               </div>
 
               <div className="bg-border relative my-4 h-px w-full">
-                <span className="bg-surface text-muted absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-2 text-[10px] font-semibold tracking-wider uppercase">
-                  Or Search Web
+                <span className="bg-surface text-muted absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-2 text-xs font-medium">
+                  Or search online
                 </span>
               </div>
 

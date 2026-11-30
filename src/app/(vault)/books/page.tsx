@@ -6,6 +6,7 @@
  */
 import { Suspense } from "react"
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import { getMediaList } from "@/lib/services/mediaService"
 import { TabbedDashboard, TabbedDashboardLoading } from "@/components/media/TabbedDashboard"
 
@@ -34,8 +35,8 @@ async function BooksList() {
       type="book"
       items={books}
       title="Books"
-      accent="reading room"
-      description="Literary collection & reading progress."
+      accent="reading log"
+      description="Reading list & session notes."
     />
   )
 }
@@ -43,16 +44,21 @@ async function BooksList() {
 /**
  * Renders the Books gallery page, wrapping the book list in a Suspense boundary with a skeleton fallback.
  */
-export default function BooksPage() {
+export default async function BooksPage() {
+  const cookieStore = await cookies()
+  const savedView = cookieStore.get("vault-view-book")?.value
+  const initialViewMode = savedView === "list" ? "list" : "shelf"
+
   return (
-    <div className="animate-fade-in">
+    <div>
       <Suspense
         fallback={
           <TabbedDashboardLoading
             type="book"
             title="Books"
-            accent="reading room"
-            description="Literary collection & reading progress."
+            accent="reading log"
+            description="Reading list & session notes."
+            initialViewMode={initialViewMode}
           />
         }
       >

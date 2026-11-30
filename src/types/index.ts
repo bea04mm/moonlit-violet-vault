@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import type {} from "react/canary"
 
 // ─── TMDB (The Movie Database) ───────────────────────────────────────────────
 

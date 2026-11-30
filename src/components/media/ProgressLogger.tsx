@@ -22,6 +22,9 @@ import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { FormControl, Select, MenuItem, Autocomplete, TextField } from "@mui/material"
 import { DatePicker } from "@mui/x-date-pickers/DatePicker"
+import StarIcon from "@mui/icons-material/Star"
+import CheckIcon from "@mui/icons-material/Check"
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
 import dayjs from "dayjs"
 
 /**
@@ -43,92 +46,6 @@ const DEFAULT_SUGGESTED_TAGS = [
   "Quick Read",
   "Classics",
 ]
-
-const DATE_PICKER_SLOT_PROPS = {
-  textField: {
-    size: "small" as const,
-    fullWidth: true,
-    sx: {
-      width: "100%",
-      "& .MuiPickersInputBase-root, & .MuiPickersOutlinedInput-root, & .MuiInputBase-root": {
-        height: 38,
-        minHeight: 38,
-        maxHeight: 38,
-        backgroundColor: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "0.75rem",
-        paddingLeft: "14px",
-        paddingRight: "10px",
-        paddingTop: 0,
-        paddingBottom: 0,
-        transition: "all 0.15s ease",
-        fontFamily: "inherit",
-        fontSize: "0.8125rem",
-        color: "var(--color-foreground)",
-        "&:hover": {
-          borderColor: "var(--color-primary)",
-        },
-        "&.Mui-focused": {
-          borderColor: "var(--color-primary)",
-          boxShadow: "0 0 0 2px rgba(180, 112, 255, 0.35)",
-        },
-        "& fieldset, & .MuiPickersOutlinedInput-notchedOutline": {
-          display: "none",
-        },
-      },
-      "& .MuiPickersInputBase-sectionsContainer, & .MuiPickersSectionList-root": {
-        padding: "0 !important",
-        height: "100%",
-        display: "flex",
-        alignItems: "center",
-        fontSize: "0.8125rem",
-        color: "var(--color-foreground)",
-        lineHeight: "38px",
-      },
-      "& .MuiPickersSectionList-sectionContent, & .MuiPickersInputBase-sectionContent": {
-        fontFamily: "inherit",
-        fontSize: "0.8125rem",
-        fontWeight: 500,
-        color: "var(--color-foreground)",
-        outline: "none !important",
-        border: "none !important",
-        boxShadow: "none !important",
-        padding: "1px 3px",
-        borderRadius: "4px",
-        "&:focus, &[data-selected='true']": {
-          backgroundColor: "rgba(180, 112, 255, 0.25) !important",
-          color: "var(--color-primary)",
-          outline: "none !important",
-        },
-      },
-      "& .MuiPickersInputBase-sectionAfter, & .MuiPickersInputBase-sectionBefore, & .MuiPickersSectionList-sectionSeparator":
-        {
-          color: "var(--color-muted)",
-          fontSize: "0.8125rem",
-          padding: "0 1px",
-        },
-      "& .MuiInputAdornment-root": {
-        margin: "0 !important",
-        marginLeft: "auto !important",
-        padding: "0 !important",
-      },
-      "& .MuiIconButton-root, & .MuiIconButton-edgeEnd": {
-        color: "var(--color-primary)",
-        margin: "0 !important",
-        marginRight: "0 !important",
-        width: "26px !important",
-        height: "26px !important",
-        padding: "4px !important",
-        "&:hover": {
-          backgroundColor: "var(--color-surface-hover)",
-        },
-      },
-      "& .MuiSvgIcon-root": {
-        fontSize: "1rem",
-      },
-    },
-  },
-}
 
 /**
  * Interactive panel for logging progress on a media item.
@@ -402,11 +319,12 @@ export function ProgressLogger({
             setRating(star)
             commitUpdate({ user_rating: star })
           }}
-          className={`cursor-pointer border-0 text-xl shadow-none transition-colors outline-none ${
+          className={`flex h-7 w-7 cursor-pointer items-center justify-center border-0 shadow-none transition-colors outline-none ${
             rating >= star ? "text-primary" : "text-muted/30 hover:text-primary/70"
           }`}
+          aria-label={`Rate ${star} stars`}
         >
-          ★
+          <StarIcon sx={{ fontSize: 20 }} />
         </button>
       ))}
       {rating > 0 && (
@@ -429,9 +347,7 @@ export function ProgressLogger({
       {/* Global: Status & Rating */}
       <div className="grid grid-cols-2 gap-3.5">
         <div>
-          <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-            Status
-          </label>
+          <label className="text-muted mb-1 block text-xs font-medium">Status</label>
           <FormControl size="small" fullWidth>
             <Select
               value={status}
@@ -486,18 +402,14 @@ export function ProgressLogger({
           </FormControl>
         </div>
         <div>
-          <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-            Rating
-          </label>
+          <label className="text-muted mb-1 block text-xs font-medium">Rating</label>
           <div className="pt-1.5">{renderStars()}</div>
         </div>
       </div>
 
       {/* Global: Tags */}
       <div>
-        <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-          Collections / Tags
-        </label>
+        <label className="text-muted mb-1 block text-xs font-medium">Collections / Tags</label>
         <Autocomplete
           multiple
           freeSolo
@@ -566,9 +478,7 @@ export function ProgressLogger({
       {/* Global: Dates */}
       <div className="grid grid-cols-2 gap-3.5">
         <div>
-          <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-            Start Date
-          </label>
+          <label className="text-muted mb-1 block text-xs font-medium">Start date</label>
           <DatePicker
             value={startDate && dayjs(startDate).isValid() ? dayjs(startDate) : null}
             onChange={(newValue) => {
@@ -576,13 +486,11 @@ export function ProgressLogger({
               setStartDate(val)
               commitUpdate({ start_date: val ? new Date(val).toISOString() : null })
             }}
-            slotProps={DATE_PICKER_SLOT_PROPS}
+            slotProps={{ textField: { size: "small", fullWidth: true } }}
           />
         </div>
         <div>
-          <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-            End Date
-          </label>
+          <label className="text-muted mb-1 block text-xs font-medium">End date</label>
           <DatePicker
             value={endDate && dayjs(endDate).isValid() ? dayjs(endDate) : null}
             onChange={(newValue) => {
@@ -590,7 +498,7 @@ export function ProgressLogger({
               setEndDate(val)
               commitUpdate({ date_completed: val ? new Date(val).toISOString() : null })
             }}
-            slotProps={DATE_PICKER_SLOT_PROPS}
+            slotProps={{ textField: { size: "small", fullWidth: true } }}
           />
         </div>
       </div>
@@ -607,9 +515,7 @@ export function ProgressLogger({
           </div>
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-                Current Page
-              </label>
+              <label className="text-muted mb-1 block text-xs font-medium">Current page</label>
               <input
                 type="number"
                 min="0"
@@ -620,9 +526,7 @@ export function ProgressLogger({
               />
             </div>
             <div>
-              <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-                Total Pages
-              </label>
+              <label className="text-muted mb-1 block text-xs font-medium">Total pages</label>
               <input
                 type="number"
                 min="0"
@@ -639,8 +543,8 @@ export function ProgressLogger({
               itemId={item.id}
               onStop={(mins) => setSessionMinutes((prev) => prev + mins)}
             />
-            <label className="text-muted mt-3 mb-1 block text-[11px] font-medium tracking-wider uppercase">
-              Or add manual Session Duration (Minutes)
+            <label className="text-muted mt-3 mb-1 block text-xs font-medium">
+              Or add session duration (minutes)
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -656,9 +560,7 @@ export function ProgressLogger({
               </span>
             </div>
 
-            <label className="text-muted mt-3 mb-1 block text-[11px] font-medium tracking-wider uppercase">
-              Session Notes
-            </label>
+            <label className="text-muted mt-3 mb-1 block text-xs font-medium">Session notes</label>
             <textarea
               rows={2}
               placeholder="Write a quick note for this reading session..."
@@ -674,8 +576,8 @@ export function ProgressLogger({
       {item.type === "series" && Object.keys(seasonProgress).length > 0 && (
         <div className="border-border space-y-4 border-t pt-4">
           <div className="border-border mb-2 flex items-center justify-between border-b pb-2">
-            <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-              Episode Guide
+            <label className="text-foreground mb-1 block text-xs font-semibold">
+              Episode guide
             </label>
             <span className="text-muted font-mono text-xs">
               {Object.values(seasonProgress).reduce(
@@ -728,13 +630,20 @@ export function ProgressLogger({
                               e.stopPropagation()
                               toggleAllEpisodes(seasonNumber, !allSeasonWatched)
                             }}
-                            className={`cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-all ${
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-all ${
                               allSeasonWatched
                                 ? "bg-primary text-primary-fg border-primary shadow-xs"
                                 : "bg-surface-elevated text-muted hover:text-primary hover:border-primary border-border"
                             }`}
                           >
-                            {allSeasonWatched ? "✓ All Watched" : "Select All"}
+                            {allSeasonWatched ? (
+                              <>
+                                <CheckIcon sx={{ fontSize: 11 }} />
+                                <span>All Watched</span>
+                              </>
+                            ) : (
+                              "Select All"
+                            )}
                           </button>
                         </VaultTooltip>
                       )}
@@ -743,7 +652,10 @@ export function ProgressLogger({
                       <span className="text-muted bg-surface-elevated border-border rounded border px-2 py-0.5 font-mono text-[11px]">
                         {watchedEpisodesInSeason} / {totalEpisodesInSeason}
                       </span>
-                      <span className="text-muted text-[10px]">{isExpanded ? "▼" : "▶"}</span>
+                      <KeyboardArrowDownIcon
+                        sx={{ fontSize: 16 }}
+                        className={`text-muted transition-transform ${isExpanded ? "" : "-rotate-90"}`}
+                      />
                     </div>
                   </div>
 
@@ -769,7 +681,7 @@ export function ProgressLogger({
                                     : "bg-surface-elevated border-border hover:border-primary hover:bg-primary/10"
                                 }`}
                               >
-                                {ep.watched && <span className="text-[10px] leading-none">✓</span>}
+                                {ep.watched && <CheckIcon sx={{ fontSize: 12 }} />}
                               </button>
                             </div>
 
@@ -827,9 +739,7 @@ export function ProgressLogger({
           </div>
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-                Watched
-              </label>
+              <label className="text-muted mb-1 block text-xs font-medium">Watched</label>
               <input
                 type="number"
                 min="0"
@@ -840,9 +750,7 @@ export function ProgressLogger({
               />
             </div>
             <div>
-              <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-                Total Episodes
-              </label>
+              <label className="text-muted mb-1 block text-xs font-medium">Total episodes</label>
               <input
                 type="number"
                 min="0"
@@ -859,8 +767,8 @@ export function ProgressLogger({
       {(item.type === "movie" || item.type === "series") && (
         <div className="border-border space-y-4 border-t pt-4">
           <div>
-            <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-              {item.type === "movie" ? "Runtime (Minutes)" : "Avg. Episode Runtime (Minutes)"}
+            <label className="text-muted mb-1 block text-xs font-medium">
+              {item.type === "movie" ? "Runtime (minutes)" : "Avg. episode runtime (minutes)"}
             </label>
             <input
               type="number"
@@ -876,9 +784,7 @@ export function ProgressLogger({
 
       {/* Global: Review Textbox */}
       <div>
-        <label className="text-muted mb-1 block text-[11px] font-medium tracking-wider uppercase">
-          Review / Critique
-        </label>
+        <label className="text-muted mb-1 block text-xs font-medium">Review / Notes</label>
         <textarea
           rows={4}
           value={review}

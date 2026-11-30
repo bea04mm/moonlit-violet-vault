@@ -1,13 +1,9 @@
 /**
  * @module
  *
- * Reusable horizontal card for any vault media type (movie, series, book, recipe).
- *
- * Features:
- *  - Swipe gestures (Framer Motion): swipe right → delete, swipe left → log progress.
- *  - Quick episode tick button for currently-watching series (shows next episode title).
- *  - Star rating display, synopsis snippet, and type/status badges.
- *  - Active-route detection: on the dashboard, type + status chips are shown.
+ * Reusable media card for any vault item (movie, series, book, recipe).
+ * Supports uniform 2:3 poster-shelf tiles (`shelf`), Home in-progress focus
+ * cards (`focus`), and compact index rows (`row`).
  */
 "use client"
 
@@ -15,61 +11,35 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { MediaItem } from "@/lib/supabase/database.types"
-import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS, TYPE_COLORS } from "@/lib/constants"
-import {
-  formatRating,
-  getCoverPlaceholder,
-  getOptimizedCoverUrl,
-  formatSynopsis,
-} from "@/lib/utils/formatters"
+import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS } from "@/lib/constants"
+import { formatRating, getCoverPlaceholder, getOptimizedCoverUrl } from "@/lib/utils/formatters"
 import { useState } from "react"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
-import { motion, useAnimation, type PanInfo } from "framer-motion"
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import StarIcon from "@mui/icons-material/Star"
 import CheckIcon from "@mui/icons-material/Check"
 import AddIcon from "@mui/icons-material/Add"
-import NewReleasesIcon from "@mui/icons-material/NewReleases"
-import CalendarMonthIcon from "@mui/icons-material/CalendarMonth"
-import DeleteIcon from "@mui/icons-material/Delete"
+import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined"
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
 import { updateMediaProgress, deleteMediaFromVault } from "@/lib/actions/mediaActions"
 
 /**
- * Props interface for the MediaCardProps.
+ * Props interface for MediaCard.
  */
 export interface MediaCardProps {
   item: MediaItem
-  disableGestures?: boolean
   priority?: boolean
+  variant?: "shelf" | "row" | "focus"
 }
 
-/**
- * Reusable card for any media type — movies, series, books.
- */
-export function MediaCard({ item, disableGestures = false, priority = false }: MediaCardProps) {
-  const [isUpdating, setIsUpdating] = useState(false)
-  const pathname = usePathname()
-  const isDashboard = pathname === "/"
-
-  const href = `/${item.type === "series" ? "series" : item.type === "book" ? "books" : item.type === "recipe" ? "recipes" : "movies"}/${item.id}`
-  const coverSrc = getOptimizedCoverUrl(item.cover_url) ?? getCoverPlaceholder(item.title)
-
-  const hasNewEpisodes =
-    item.type === "series" &&
-    item.status === "watched" &&
-    item.episode_count &&
-    item.episodes_seen < item.episode_count
-  const isWatchingSeries = item.type === "series" && item.status === "watching"
-  const isWaitingSeries =
-    item.type === "series" && item.status === "watched" && item.tmdb_status === "Returning Series"
-  const hasRating = item.user_rating !== null && item.user_rating !== undefined
-
+function getNextEpisodeInfo(item: MediaItem) {
   let currentS = ""
   let currentE = 0
   let seasonLeft = 0
   let currentEpTitle = ""
 
-  if (isWatchingSeries && item.season_progress) {
+  if (item.type === "series" && item.status === "watching" && item.season_progress) {
     const sortedSeasons = Object.keys(item.season_progress)
       .filter((s) => s !== "0")
       .sort((a, b) => parseInt(a) - parseInt(b))
@@ -86,7 +56,68 @@ export function MediaCard({ item, disableGestures = false, priority = false }: M
     }
   }
 
-  const controls = useAnimation()
+  return { currentS, currentE, seasonLeft, currentEpTitle }
+}
+
+function getMetaSummary(item: MediaItem): string {
+  const parts: string[] = []
+  if (item.release_year) parts.push(String(item.release_year))
+
+  if (item.type === "movie" && item.runtime_minutes) {
+    parts.push(`${Math.floor(item.runtime_minutes / 60)}h ${item.runtime_minutes % 60}m`)
+  } else if (item.type === "book" && item.total_pages) {
+    parts.push(
+      item.status === "want_to_read"
+        ? `${item.total_pages} pg`
+        : `${item.pages_read || 0}/${item.total_pages} pg`
+    )
+  } else if (item.type === "recipe") {
+    if (Array.isArray(item.ingredients) && item.ingredients.length > 0) {
+      parts.push(`${item.ingredients.length} ing`)
+    }
+    if (Array.isArray(item.instructions) && item.instructions.length > 0) {
+      parts.push(`${item.instructions.length} steps`)
+    }
+  } else if (item.author ?? item.director) {
+    parts.push(item.author ?? item.director ?? "")
+  }
+
+  return parts.join(" · ")
+}
+
+/**
+ * Reusable poster-shelf tile, home progress card, or compact list row.
+ */
+export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCardProps) {
+  const [isUpdating, setIsUpdating] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const pathname = usePathname()
+  const isDashboard = pathname === "/"
+
+  const href = `/${
+    item.type === "series"
+      ? "series"
+      : item.type === "book"
+        ? "books"
+        : item.type === "recipe"
+          ? "recipes"
+          : "movies"
+  }/${item.id}`
+  const coverSrc = getOptimizedCoverUrl(item.cover_url) ?? getCoverPlaceholder(item.title)
+
+  const hasNewEpisodes =
+    item.type === "series" &&
+    item.status === "watched" &&
+    Boolean(item.episode_count) &&
+    item.episodes_seen < (item.episode_count ?? 0)
+  const isWatchingSeries = item.type === "series" && item.status === "watching"
+  const isWaitingSeries =
+    item.type === "series" && item.status === "watched" && item.tmdb_status === "Returning Series"
+  const hasRating = item.user_rating !== null && item.user_rating !== undefined
+
+  const { currentS, currentE, seasonLeft, currentEpTitle } = getNextEpisodeInfo(item)
+  const creator = item.author ?? item.director
+  const metaSummary = getMetaSummary(item)
 
   const handleQuickAddEpisode = async (e?: React.SyntheticEvent | Event) => {
     e?.preventDefault()
@@ -122,305 +153,326 @@ export function MediaCard({ item, disableGestures = false, priority = false }: M
     }
   }
 
-  /**
-   * Prompts for confirmation and deletes the selected media item from the vault.
-   */
-  const handleDelete = async (e?: React.SyntheticEvent | Event) => {
-    e?.preventDefault()
-    e?.stopPropagation()
-    if (confirm("Delete this item from the Vault?")) {
-      setIsUpdating(true)
-      try {
-        await deleteMediaFromVault(item.id)
-        toast.success("Item deleted")
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Unknown error"
-        toast.error("Failed to delete: " + msg)
-        setIsUpdating(false)
-      }
+  const confirmDelete = async () => {
+    setIsUpdating(true)
+    try {
+      await deleteMediaFromVault(item.id)
+      toast.success("Item removed from vault")
+      setConfirmDeleteOpen(false)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Unknown error"
+      toast.error("Failed to delete: " + msg)
+      setIsUpdating(false)
     }
   }
 
-  /**
-   * Swipe gesture end handler triggering delete on right-swipe or progress on left-swipe.
-   */
-  const handleDragEnd = async (e: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    /**
-     * Horizontal swipe distance threshold required to trigger a gesture action.
-     */
-    const threshold = 80
+  const deleteDialog = (
+    <ConfirmDialog
+      isOpen={confirmDeleteOpen}
+      title={`Remove "${item.title}"?`}
+      description="Delete this item from my vault? This action cannot be undone."
+      confirmLabel={isUpdating ? "Deleting..." : "Yes, Delete"}
+      isLoading={isUpdating}
+      onCancel={() => setConfirmDeleteOpen(false)}
+      onConfirm={confirmDelete}
+    />
+  )
 
-    if (info.offset.x > threshold) {
-      // Swipe Right -> Delete
-      controls.start({ x: 0 })
-      handleDelete(e)
-    } else if (info.offset.x < -threshold) {
-      // Swipe Left -> Progress
-      controls.start({ x: 0 })
-      if (isWatchingSeries && currentS) {
-        await handleQuickAddEpisode(e)
-      } else if (item.status === "want_to_watch" || item.status === "want_to_read") {
-        await updateMediaProgress(item.id, {
-          status: item.type === "book" ? "reading" : "watching",
-        })
-        toast.success(`Started ${item.title}!`)
-      }
-    } else {
-      controls.start({ x: 0 })
-    }
-  }
+  if (variant === "focus") {
+    const bookPct =
+      item.type === "book" && item.total_pages
+        ? Math.min(100, Math.round(((item.pages_read || 0) / item.total_pages) * 100))
+        : null
+    const seriesPct =
+      item.type === "series" && item.episode_count
+        ? Math.min(100, Math.round(((item.episodes_seen || 0) / item.episode_count) * 100))
+        : null
+    const progressPct = bookPct ?? seriesPct
 
-  return (
-    <div className="group/container shadow-card hover:shadow-card-hover relative touch-pan-y rounded-xl transition-all duration-300 ease-out hover:-translate-y-1">
-      {/* Background Actions (Revealed on Swipe) */}
-      <div className="bg-surface-elevated absolute inset-0 flex justify-between overflow-hidden rounded-xl">
-        <div className="flex w-1/2 items-center justify-start pl-6">
-          <div className="flex flex-col items-center justify-center text-red-500">
-            <DeleteIcon />
-            <span className="mt-1 text-[10px] font-semibold">Delete</span>
-          </div>
-        </div>
-        <div className="flex w-1/2 items-center justify-end pr-6">
-          <div className="text-primary flex flex-col items-center justify-center">
-            <CheckIcon />
-            <span className="mt-1 text-[10px] font-semibold">Progress</span>
-          </div>
-        </div>
-      </div>
-
-      <motion.div
-        drag={disableGestures ? false : "x"}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.4}
-        onDragEnd={disableGestures ? undefined : handleDragEnd}
-        animate={controls}
-        className="relative z-10 h-40 w-full sm:h-48"
-      >
-        <Link
-          href={href}
-          className="media-card-link group border-border hover:border-primary group-hover/container:border-primary bg-surface hover:bg-surface-hover group-hover/container:bg-surface-hover focus:border-primary focus-visible:border-primary flex h-full flex-row overflow-hidden rounded-xl border transition-all duration-300 ease-out focus:outline-none focus-visible:outline-none"
-        >
-          {/* Cover image */}
-          <div className="relative h-full w-28 shrink-0 overflow-hidden sm:w-32">
+    return (
+      <div className="border-border bg-surface hover:border-primary/45 group flex items-center gap-3.5 rounded-xl border p-3 transition-colors">
+        <Link href={href} className="flex min-w-0 flex-1 items-center gap-3.5 focus:outline-none">
+          <div className="border-border bg-surface-elevated relative h-20 w-14 shrink-0 overflow-hidden rounded-lg border">
             <Image
               src={coverSrc}
               alt={`Cover for ${item.title}`}
               fill
-              sizes="128px"
+              sizes="56px"
               unoptimized
               priority={priority}
-              className="object-cover transition-transform duration-500 group-hover:scale-105 group-hover/container:scale-105"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           </div>
 
-          {/* Card body */}
-          <div className="flex min-w-0 flex-1 flex-col gap-1 p-3 sm:p-4">
-            {/* Top badges for status & new episodes */}
-            {(isDashboard || hasNewEpisodes || (isWaitingSeries && item.next_episode_air_date)) && (
-              <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                {isDashboard && (
-                  <span
-                    className={`inline-flex h-5 items-center justify-center rounded-md border px-2 text-[10px] leading-none font-semibold shadow-sm ${TYPE_COLORS[item.type]}`}
-                  >
-                    <span className="translate-y-[0.5px]">{TYPE_LABELS[item.type]}</span>
-                  </span>
-                )}
-                {isDashboard && (
-                  <span
-                    className={`inline-flex h-5 items-center justify-center rounded-md border px-2 text-[10px] leading-none font-semibold shadow-sm ${STATUS_COLORS[item.status]}`}
-                  >
-                    <span className="translate-y-[0.5px]">{STATUS_LABELS[item.status]}</span>
-                  </span>
-                )}
-                {hasNewEpisodes && (
-                  <span className="inline-flex h-5 animate-pulse items-center justify-center gap-1 rounded-md border border-red-500 bg-red-500/90 px-2 text-[10px] leading-none font-bold text-white shadow-sm shadow-red-500/20">
-                    <NewReleasesIcon style={{ color: "white", fontSize: 11 }} />
-                    <span className="translate-y-[0.5px]">New Episodes</span>
-                  </span>
-                )}
-                {isWaitingSeries && item.next_episode_air_date && (
-                  <span className="inline-flex h-5 items-center justify-center gap-1 rounded-md border border-amber-500 bg-amber-600/90 px-2 text-[10px] leading-none font-bold text-white shadow-sm">
-                    <CalendarMonthIcon style={{ color: "white", fontSize: 11 }} />
-                    <span className="translate-y-[0.5px]">
-                      {new Date(item.next_episode_air_date).toLocaleDateString()}
-                    </span>
-                  </span>
-                )}
-              </div>
-            )}
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="font-handwriting text-accent text-base leading-none select-none">
+                {item.type === "book" ? "reading" : "watching"}
+              </span>
+              {progressPct !== null && (
+                <span className="text-muted font-mono text-[10px]">{progressPct}%</span>
+              )}
+            </div>
 
-            {/* Title */}
-            <h3 className="font-display text-foreground group-hover:text-primary group-hover/container:text-primary line-clamp-2 text-sm leading-tight font-semibold transition-colors sm:text-base">
+            <h3 className="font-display text-heading group-hover:text-primary truncate text-sm font-semibold transition-colors">
               {item.title}
             </h3>
 
-            {/* Author / Director */}
-            {(item.author ?? item.director) && (
-              <p className="text-muted text-xs">{item.author ?? item.director}</p>
+            <p className="text-muted truncate font-mono text-[11px]">
+              {isWatchingSeries && currentS
+                ? `S${currentS.padStart(2, "0")} E${currentE.toString().padStart(2, "0")}${
+                    currentEpTitle ? ` · ${currentEpTitle}` : ""
+                  }`
+                : item.type === "book" && item.total_pages
+                  ? `${item.pages_read || 0} / ${item.total_pages} pages`
+                  : creator || STATUS_LABELS[item.status]}
+            </p>
+
+            {progressPct !== null && (
+              <div className="bg-surface-elevated h-1 w-full overflow-hidden rounded-full">
+                <div
+                  className="bg-primary h-full rounded-full transition-all"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
             )}
-
-            {/* Year, Runtime, Pages, Recipe details */}
-            {(item.release_year ||
-              item.runtime_minutes ||
-              item.total_pages ||
-              item.type === "recipe") && (
-              <p className="text-muted flex flex-wrap items-center gap-1.5 font-mono text-xs">
-                {item.release_year && <span>{item.release_year}</span>}
-
-                {item.type === "movie" && item.runtime_minutes && (
-                  <>
-                    {item.release_year && <span className="opacity-50">•</span>}
-                    <span>
-                      {Math.floor(item.runtime_minutes / 60)}h {item.runtime_minutes % 60}m
-                    </span>
-                  </>
-                )}
-
-                {item.type === "book" && item.total_pages && (
-                  <>
-                    {item.release_year && <span className="opacity-50">•</span>}
-                    <span>
-                      {item.status === "want_to_read"
-                        ? `${item.total_pages} pg`
-                        : `${item.pages_read || 0} / ${item.total_pages} pg`}
-                    </span>
-                  </>
-                )}
-
-                {item.type === "recipe" && (
-                  <>
-                    {Array.isArray(item.ingredients) && item.ingredients.length > 0 && (
-                      <span>{item.ingredients.length} ingredients</span>
-                    )}
-                    {Array.isArray(item.instructions) && item.instructions.length > 0 && (
-                      <>
-                        {Array.isArray(item.ingredients) && item.ingredients.length > 0 && (
-                          <span className="opacity-50">•</span>
-                        )}
-                        <span>{item.instructions.length} steps</span>
-                      </>
-                    )}
-                  </>
-                )}
-              </p>
-            )}
-
-            <div className="mt-auto flex w-full flex-col gap-2 overflow-hidden">
-              {/* Synopsis Snippet */}
-              {!(item.type === "series" && isWatchingSeries && !isDashboard) && item.synopsis && (
-                <p
-                  className={`text-muted text-[11px] leading-relaxed ${
-                    isDashboard
-                      ? item.type === "book"
-                        ? hasRating
-                          ? "line-clamp-1 sm:line-clamp-2"
-                          : "line-clamp-2 sm:line-clamp-3"
-                        : hasRating
-                          ? "line-clamp-2 sm:line-clamp-3"
-                          : "line-clamp-3 sm:line-clamp-4"
-                      : item.type === "book"
-                        ? hasRating
-                          ? "line-clamp-2 sm:line-clamp-3"
-                          : "line-clamp-3 sm:line-clamp-4"
-                        : hasRating
-                          ? "line-clamp-3 sm:line-clamp-4"
-                          : "line-clamp-4 sm:line-clamp-5"
-                  }`}
-                >
-                  {formatSynopsis(item.synopsis).replace(/[*_#~`>]/g, "")}
-                </p>
-              )}
-
-              {/* Recipe Ingredients Preview */}
-              {item.type === "recipe" &&
-                !item.synopsis &&
-                Array.isArray(item.ingredients) &&
-                item.ingredients.length > 0 && (
-                  <p
-                    className={`text-muted text-[11px] leading-relaxed italic ${
-                      isDashboard
-                        ? hasRating
-                          ? "line-clamp-1 sm:line-clamp-2"
-                          : "line-clamp-2 sm:line-clamp-3"
-                        : hasRating
-                          ? "line-clamp-2 sm:line-clamp-4"
-                          : "line-clamp-3 sm:line-clamp-5"
-                    }`}
-                  >
-                    {item.ingredients.join(", ")}
-                  </p>
-                )}
-
-              {/* Quick Actions / Rating */}
-              {((isWatchingSeries && !isDashboard) || hasRating) && (
-                <div className="flex w-full items-center justify-between">
-                  {isWatchingSeries && currentS && !isDashboard ? (
-                    <div className="bg-primary/10 border-primary/25 flex w-full items-center justify-between rounded-xl border p-2.5 shadow-xs sm:p-3">
-                      <div className="mr-2 flex flex-1 flex-col overflow-hidden">
-                        <span className="text-foreground font-mono text-sm leading-tight font-bold">
-                          <span className="text-primary font-semibold">
-                            S{currentS.padStart(2, "0")} E{currentE.toString().padStart(2, "0")}
-                          </span>
-                        </span>
-                        {currentEpTitle && (
-                          <span className="text-muted mt-0.5 w-full truncate text-xs leading-tight">
-                            {currentEpTitle}
-                          </span>
-                        )}
-                        <span className="text-primary/80 mt-1 text-[11px] leading-tight font-medium">
-                          {seasonLeft} left in season
-                        </span>
-                      </div>
-                      <VaultTooltip label="Mark episode as watched" enabled={!isUpdating}>
-                        <button
-                          type="button"
-                          onClick={handleQuickAddEpisode}
-                          disabled={isUpdating}
-                          className="bg-primary hover:bg-primary-hover shadow-primary/30 border-primary/40 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border text-white shadow-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-                          aria-label="Mark episode as watched"
-                        >
-                          {isUpdating ? (
-                            <span className="text-[10px] font-bold">...</span>
-                          ) : (
-                            <CheckIcon
-                              sx={{ fontSize: 18, color: "#ffffff" }}
-                              className="text-white"
-                            />
-                          )}
-                        </button>
-                      </VaultTooltip>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1">
-                      {hasRating && (
-                        <>
-                          <StarIcon sx={{ fontSize: 16 }} className="text-primary" />
-                          <span className="text-primary text-xs font-semibold">
-                            {formatRating(item.user_rating)}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  {isWatchingSeries && !currentS && !isDashboard && (
-                    <VaultTooltip label="Watched +1 Episode" enabled={!isUpdating}>
-                      <button
-                        type="button"
-                        onClick={handleQuickAddEpisode}
-                        disabled={isUpdating}
-                        className="bg-primary hover:bg-primary-hover shadow-primary/30 border-primary/40 flex cursor-pointer items-center justify-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold text-white shadow-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <AddIcon sx={{ fontSize: 16, color: "#ffffff" }} className="text-white" />
-                        <span>{isUpdating ? "..." : "1 Ep"}</span>
-                      </button>
-                    </VaultTooltip>
-                  )}
-                </div>
-              )}
-            </div>
           </div>
         </Link>
-      </motion.div>
+
+        {isWatchingSeries ? (
+          <VaultTooltip
+            label={currentS ? "Mark next episode watched" : "Log +1 episode"}
+            enabled={!isUpdating}
+            placement="left"
+          >
+            <button
+              type="button"
+              onClick={handleQuickAddEpisode}
+              disabled={isUpdating}
+              aria-label="Mark next episode watched"
+              className="border-primary/30 bg-primary/12 text-primary hover:bg-primary hover:text-primary-fg flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:opacity-50"
+            >
+              {isUpdating ? (
+                <span className="font-mono text-[10px] font-bold">...</span>
+              ) : (
+                <CheckIcon sx={{ fontSize: 16 }} />
+              )}
+            </button>
+          </VaultTooltip>
+        ) : (
+          <Link
+            href={href}
+            aria-label={`Open ${item.title}`}
+            className="text-muted hover:text-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+          >
+            <ArrowForwardIcon sx={{ fontSize: 16 }} />
+          </Link>
+        )}
+      </div>
+    )
+  }
+
+  if (variant === "row") {
+    return (
+      <>
+        <div className="group hover:bg-surface-hover flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors">
+          <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none">
+            <div className="border-border bg-surface-elevated relative h-12 w-8 shrink-0 overflow-hidden rounded border">
+              <Image
+                src={coverSrc}
+                alt={`Cover for ${item.title}`}
+                fill
+                sizes="32px"
+                unoptimized
+                priority={priority}
+                className="object-cover"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-heading group-hover:text-primary truncate text-sm font-semibold transition-colors">
+                  {item.title}
+                </span>
+                {hasNewEpisodes && (
+                  <span className="border-primary/35 bg-primary/15 text-primary rounded px-1.5 py-0.5 text-[10px] font-semibold">
+                    New episodes
+                  </span>
+                )}
+                {isWaitingSeries && item.next_episode_air_date && (
+                  <span className="border-border bg-surface-elevated text-muted rounded border px-1.5 py-0.5 font-mono text-[10px]">
+                    {new Date(item.next_episode_air_date).toLocaleDateString()}
+                  </span>
+                )}
+              </div>
+
+              <div className="text-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                {creator && <span className="max-w-48 truncate">{creator}</span>}
+                {creator && metaSummary && <span className="opacity-40">·</span>}
+                {metaSummary && <span className="font-mono text-[11px]">{metaSummary}</span>}
+              </div>
+            </div>
+          </Link>
+
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {isWatchingSeries && currentS && (
+              <VaultTooltip
+                label={
+                  currentEpTitle
+                    ? `Mark S${currentS}E${currentE}: ${currentEpTitle}`
+                    : "Mark episode watched"
+                }
+                enabled={!isUpdating}
+              >
+                <button
+                  type="button"
+                  onClick={handleQuickAddEpisode}
+                  disabled={isUpdating}
+                  className="border-primary/30 bg-primary/12 text-primary hover:bg-primary hover:text-primary-fg inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors disabled:opacity-50"
+                >
+                  <span>
+                    S{currentS.padStart(2, "0")} E{currentE.toString().padStart(2, "0")}
+                  </span>
+                  <CheckIcon sx={{ fontSize: 13 }} />
+                </button>
+              </VaultTooltip>
+            )}
+
+            {isWatchingSeries && !currentS && (
+              <button
+                type="button"
+                onClick={handleQuickAddEpisode}
+                disabled={isUpdating}
+                className="border-primary/30 bg-primary/12 text-primary hover:bg-primary hover:text-primary-fg inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50"
+              >
+                <AddIcon sx={{ fontSize: 13 }} />
+                <span>1 Ep</span>
+              </button>
+            )}
+
+            <span
+              className={`hidden rounded border px-2 py-0.5 text-[10px] font-medium sm:inline-flex ${STATUS_COLORS[item.status]}`}
+            >
+              {STATUS_LABELS[item.status]}
+            </span>
+
+            {hasRating && (
+              <span className="text-primary inline-flex w-11 items-center justify-end gap-0.5 font-mono text-xs font-semibold">
+                <StarIcon sx={{ fontSize: 13 }} />
+                {formatRating(item.user_rating).split(" ")[0]}
+              </span>
+            )}
+
+            <VaultTooltip label={`Remove "${item.title}"`}>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteOpen(true)}
+                aria-label={`Remove "${item.title}"`}
+                className="text-muted hover:text-foreground hover:bg-surface-elevated flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors"
+              >
+                <DeleteOutlinedIcon sx={{ fontSize: 15 }} />
+              </button>
+            </VaultTooltip>
+          </div>
+        </div>
+        {deleteDialog}
+      </>
+    )
+  }
+
+  return (
+    <div className="group flex flex-col">
+      <Link href={href} className="focus:outline-none">
+        {/* Uniform 2:3 Portrait Cover Frame */}
+        <div className="border-border bg-surface-elevated group-hover:border-primary/60 relative aspect-2/3 w-full overflow-hidden rounded-xl border transition-colors duration-200">
+          <Image
+            src={coverSrc}
+            alt={`Cover for ${item.title}`}
+            fill
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 220px"
+            unoptimized
+            priority={priority}
+            className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]"
+          />
+
+          {/* Quiet corner markers */}
+          {isDashboard && (
+            <span className="absolute top-2 left-2 rounded-md border border-white/15 bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
+              {TYPE_LABELS[item.type]}
+            </span>
+          )}
+
+          {!isDashboard && hasNewEpisodes && (
+            <span className="bg-primary text-primary-fg absolute top-2 left-2 rounded-md px-2 py-0.5 text-[10px] font-semibold shadow-xs">
+              New Ep
+            </span>
+          )}
+
+          {!isDashboard && !hasNewEpisodes && isWaitingSeries && item.next_episode_air_date && (
+            <span className="absolute top-2 left-2 rounded-md border border-white/15 bg-black/65 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur-xs">
+              {new Date(item.next_episode_air_date).toLocaleDateString()}
+            </span>
+          )}
+
+          {/* Overlaid Watching Quick-Tick Bar inside 2:3 bounds so shelf cards stay identical height */}
+          {isWatchingSeries && !isDashboard && (
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-linear-to-t from-black/85 via-black/55 to-transparent px-2.5 pt-6 pb-2.5">
+              <div className="min-w-0 text-white">
+                <p className="font-mono text-[11px] font-semibold">
+                  {currentS
+                    ? `S${currentS.padStart(2, "0")} E${currentE.toString().padStart(2, "0")}`
+                    : "Watching"}
+                </p>
+                {currentS && (
+                  <p className="truncate text-[10px] text-white/75">
+                    {currentEpTitle || `${seasonLeft} left`}
+                  </p>
+                )}
+              </div>
+              <VaultTooltip label="Mark episode as watched" enabled={!isUpdating}>
+                <button
+                  type="button"
+                  onClick={handleQuickAddEpisode}
+                  disabled={isUpdating}
+                  aria-label="Mark episode as watched"
+                  className="bg-primary hover:bg-primary-hover text-primary-fg flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md shadow-xs transition-colors disabled:opacity-50"
+                >
+                  {isUpdating ? (
+                    <span className="text-[10px] font-bold">...</span>
+                  ) : (
+                    <CheckIcon sx={{ fontSize: 15 }} />
+                  )}
+                </button>
+              </VaultTooltip>
+            </div>
+          )}
+        </div>
+
+        {/* Uniform Two-Line Caption */}
+        <div className="mt-2.5 space-y-0.5 px-0.5">
+          <h3 className="font-display text-heading group-hover:text-primary line-clamp-1 text-sm leading-snug font-semibold transition-colors">
+            {item.title}
+          </h3>
+
+          <div className="text-muted flex items-center justify-between gap-2 text-xs">
+            <span className="truncate">
+              {isDashboard
+                ? [item.release_year, STATUS_LABELS[item.status]].filter(Boolean).join(" · ")
+                : creator || metaSummary || STATUS_LABELS[item.status]}
+            </span>
+            {hasRating && (
+              <span className="text-primary inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] font-semibold">
+                <StarIcon sx={{ fontSize: 12 }} />
+                {formatRating(item.user_rating).split(" ")[0]}
+              </span>
+            )}
+          </div>
+
+          {!isDashboard && creator && metaSummary && (
+            <p className="text-muted/80 truncate font-mono text-[11px]">{metaSummary}</p>
+          )}
+        </div>
+      </Link>
     </div>
   )
 }

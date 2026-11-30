@@ -7,6 +7,7 @@
 
 import { Suspense } from "react"
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import { getMediaList } from "@/lib/services/mediaService"
 import { TabbedDashboard, TabbedDashboardLoading } from "@/components/media/TabbedDashboard"
 
@@ -44,9 +45,13 @@ async function MoviesList() {
 /**
  * Renders the Movies gallery page, wrapping the movie list in a Suspense boundary with a skeleton fallback.
  */
-export default function MoviesPage() {
+export default async function MoviesPage() {
+  const cookieStore = await cookies()
+  const savedView = cookieStore.get("vault-view-movie")?.value
+  const initialViewMode = savedView === "list" ? "list" : "shelf"
+
   return (
-    <div className="animate-fade-in">
+    <div>
       <Suspense
         fallback={
           <TabbedDashboardLoading
@@ -54,6 +59,7 @@ export default function MoviesPage() {
             title="Movies"
             accent="cinema log"
             description="Personal film collection & watchlist."
+            initialViewMode={initialViewMode}
           />
         }
       >

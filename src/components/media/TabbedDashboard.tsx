@@ -5,7 +5,7 @@
  */
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, ViewTransition } from "react"
 import { useSearchParams, usePathname } from "next/navigation"
 import type { MediaItem, MediaType } from "@/lib/supabase/database.types"
 import { MediaGrid } from "./MediaGrid"
@@ -15,12 +15,14 @@ import SyncIcon from "@mui/icons-material/Sync"
 import SearchIcon from "@mui/icons-material/Search"
 import CloseIcon from "@mui/icons-material/Close"
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
+import GridViewIcon from "@mui/icons-material/GridView"
+import ViewListIcon from "@mui/icons-material/ViewList"
 import { syncAllSeriesAction, syncAllMoviesAction } from "@/lib/actions/mediaActions"
 import { parseCreators } from "@/lib/utils/formatters"
 import { usePersistedSort } from "@/lib/utils/usePersistedSort"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
-import { MediaCardSkeleton, Skeleton } from "@/components/ui/Skeleton"
+import { MediaCardSkeleton, MediaCardRowSkeleton, Skeleton } from "@/components/ui/Skeleton"
 
 /**
  * Props interface for TabbedDashboard.
@@ -38,10 +40,13 @@ export interface TabbedDashboardLoadingProps {
   title?: string
   accent?: string
   description?: string
+  initialViewMode?: ViewMode
 }
 
 const SORT_OPTIONS = ["date_added", "title", "release_year", "user_rating"] as const
 type SortOption = (typeof SORT_OPTIONS)[number]
+const VIEW_MODES = ["shelf", "list"] as const
+type ViewMode = (typeof VIEW_MODES)[number]
 type CreatorField = "author" | "director"
 type FacetOption = { name: string; count: number }
 
@@ -185,43 +190,57 @@ export function TabbedDashboardLoading({
   title,
   accent,
   description,
+  initialViewMode = "shelf",
 }: TabbedDashboardLoadingProps) {
   const tabs = TABS_BY_TYPE[type]
   const hasCreatorFilter = Boolean(CREATOR_FILTER_CONFIG[type])
   const hasSyncButton = Boolean(SYNC_CONFIG[type])
 
-  const tabsSkeleton = (
-    <div className="bg-surface border-border custom-scrollbar flex w-full max-w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border p-1 lg:w-auto">
-      {tabs.map((tab) => (
-        <Skeleton
-          key={tab.id}
-          className={`h-8 shrink-0 ${tab.label.length > 10 ? "w-28" : "w-20"}`}
-        />
-      ))}
-      <div className="bg-border mx-0.5 h-4 w-px shrink-0" />
-      <Skeleton className="h-8 w-18 shrink-0" />
-      {hasCreatorFilter && <Skeleton className="h-8 w-22 shrink-0" />}
-      <div className="bg-border mx-0.5 h-4 w-px shrink-0" />
-      <Skeleton className="h-8 w-32 shrink-0" />
-      {hasSyncButton && <Skeleton className="h-8 w-28 shrink-0" />}
-    </div>
-  )
-
   return (
-    <div className="w-full" aria-label={`Loading ${type} gallery`}>
-      {title ? (
-        <PageHeader title={title} accent={accent} description={description}>
-          {tabsSkeleton}
-        </PageHeader>
-      ) : (
-        <div className="mb-6 w-full max-w-full min-w-0">{tabsSkeleton}</div>
-      )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {[...Array(9)].map((_, i) => (
-          <MediaCardSkeleton key={i} />
-        ))}
+    <ViewTransition exit="vault-skeleton">
+      <div className="w-full" aria-label={`Loading ${type} gallery`}>
+        {title && (
+          <PageHeader
+            title={title}
+            accent={accent}
+            description={description}
+            action={hasSyncButton ? <Skeleton className="h-8 w-28 rounded-lg" /> : undefined}
+          />
+        )}
+
+        <div className="border-border mb-6 flex flex-col justify-between gap-3 border-b pb-2.5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4 overflow-hidden">
+            {tabs.map((tab) => (
+              <Skeleton
+                key={tab.id}
+                className={`h-5 shrink-0 ${tab.label.length > 10 ? "w-24" : "w-16"}`}
+              />
+            ))}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Skeleton className="h-7 w-14" />
+            {hasCreatorFilter && <Skeleton className="h-7 w-18" />}
+            <Skeleton className="h-7 w-32" />
+            <Skeleton className="h-7 w-14" />
+            <Skeleton className="h-8 w-[72px] rounded-lg" />
+          </div>
+        </div>
+
+        {initialViewMode === "list" ? (
+          <div className="border-border bg-surface divide-border divide-y overflow-hidden rounded-xl border">
+            {[...Array(10)].map((_, i) => (
+              <MediaCardRowSkeleton key={i} />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+            {[...Array(10)].map((_, i) => (
+              <MediaCardSkeleton key={i} />
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+    </ViewTransition>
   )
 }
 
@@ -237,6 +256,11 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
   const pathname = usePathname()
 
   const [sortBy, setSortBy] = usePersistedSort(`vault-sort-${type}`, "date_added", SORT_OPTIONS)
+  const [viewMode, setViewMode] = usePersistedSort<ViewMode>(
+    `vault-view-${type}`,
+    "shelf",
+    VIEW_MODES
+  )
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [openFilter, setOpenFilter] = useState<"tags" | "creator" | null>(null)
   const [filterQuery, setFilterQuery] = useState("")
@@ -480,275 +504,324 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
         : "bg-surface text-muted border-border hover:border-primary hover:text-foreground"
     }`
 
-  const tabsControls = (
-    <div className="bg-surface border-border custom-scrollbar flex w-full max-w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border p-1 lg:w-auto">
-      {/* Tab Navigation */}
-      {activeTabs.map((tab) => {
-        const count = items.filter(tab.filterFn).length
-        const isActive = activeTabId === tab.id
-        return (
-          <button
-            key={tab.id}
-            onClick={() => handleTabChange(tab.id)}
-            className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all sm:px-3 ${
-              isActive
-                ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-xs"
-                : "text-muted hover:text-foreground hover:bg-surface-elevated border border-transparent"
-            }`}
-          >
-            <span>{tab.label}</span>
-            <span
-              className={`py-0.2 rounded px-1.5 font-mono text-[10px] ${isActive ? "bg-primary/25 text-primary font-semibold" : "bg-primary/10 text-primary/80 border-primary/20 border"}`}
+  const syncAction = syncConfig ? (
+    <VaultTooltip label={syncConfig.tooltip} enabled={!isSyncing} placement="bottom">
+      <button
+        type="button"
+        onClick={handleSync}
+        disabled={isSyncing}
+        className="border-border bg-surface hover:bg-surface-elevated hover:border-primary/40 text-foreground flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium shadow-2xs transition-colors disabled:opacity-50"
+      >
+        <SyncIcon
+          sx={{ fontSize: 14 }}
+          className={isSyncing ? "text-primary animate-spin" : "text-primary"}
+        />
+        <span>{isSyncing ? syncConfig.pendingLabel : syncConfig.label}</span>
+      </button>
+    </VaultTooltip>
+  ) : undefined
+
+  const filterBar = (
+    <div className="border-border mb-6 flex flex-col justify-between gap-2 border-b sm:flex-row sm:items-end">
+      {/* Underline Status Tabs */}
+      <div className="custom-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
+        {activeTabs.map((tab) => {
+          const count = items.filter(tab.filterFn).length
+          const isActive = activeTabId === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleTabChange(tab.id)}
+              className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs whitespace-nowrap transition-colors ${
+                isActive
+                  ? "text-heading font-semibold"
+                  : "text-muted hover:text-foreground font-medium"
+              }`}
             >
-              {count}
-            </span>
-          </button>
-        )
-      })}
+              <span>{tab.label}</span>
+              <span
+                className={`font-mono text-[11px] ${
+                  isActive ? "text-primary font-semibold" : "text-muted/75"
+                }`}
+              >
+                {count}
+              </span>
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="bg-primary absolute inset-x-2 bottom-0 h-0.5 rounded-full"
+                />
+              )}
+            </button>
+          )
+        })}
+      </div>
 
-      <div className="bg-border mx-0.5 h-4 w-px shrink-0" />
+      {/* Filters, Sort, and Shelf/List Toggle */}
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-2">
+        {filterToggles.map((toggle) => {
+          const isOpen = openFilter === toggle.id
+          const isHighlighted = toggle.count > 0 || isOpen
+          return (
+            <VaultTooltip key={toggle.id} label={toggle.tooltip} placement="bottom">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => {
+                  setFilterQuery("")
+                  setOpenFilter((prev) => (prev === toggle.id ? null : toggle.id))
+                }}
+                className={`flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  isHighlighted
+                    ? "bg-primary/12 text-primary border-primary/35 font-semibold"
+                    : "border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated"
+                }`}
+              >
+                <span>{toggle.label}</span>
+                {toggle.count > 0 && (
+                  <span className="bg-primary/20 text-primary flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold">
+                    {toggle.count}
+                  </span>
+                )}
+                <KeyboardArrowDownIcon
+                  sx={{ fontSize: 15 }}
+                  className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+            </VaultTooltip>
+          )
+        })}
 
-      {/* Collapsible Filter Toggles (Tags, Author / Director) */}
-      {filterToggles.length > 0 && (
-        <>
-          {filterToggles.map((toggle) => {
-            const isOpen = openFilter === toggle.id
-            const isHighlighted = toggle.count > 0 || isOpen
-            return (
-              <VaultTooltip key={toggle.id} label={toggle.tooltip} placement="bottom">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => {
-                    setFilterQuery("")
-                    setOpenFilter((prev) => (prev === toggle.id ? null : toggle.id))
-                  }}
-                  className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
-                    isHighlighted
-                      ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-xs"
-                      : "text-muted hover:text-foreground hover:bg-surface-elevated border border-transparent"
-                  }`}
-                >
-                  <span>{toggle.label}</span>
-                  {toggle.count > 0 && (
-                    <span className="bg-primary/25 text-primary flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold">
-                      {toggle.count}
-                    </span>
-                  )}
-                  <KeyboardArrowDownIcon
-                    sx={{ fontSize: 15 }}
-                    className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-              </VaultTooltip>
-            )
-          })}
-          <div className="bg-border mx-0.5 h-4 w-px shrink-0" />
-        </>
-      )}
-
-      {/* Sorting Dropdown */}
-      <FormControl size="small" className="shrink-0">
-        <Select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortOption)}
-          displayEmpty
-          sx={{
-            height: 32,
-            fontSize: "0.75rem",
-            fontWeight: 500,
-            borderRadius: "0.5rem",
-            bgcolor: "transparent",
-            color: "var(--color-foreground)",
-            "&:hover": {
-              color: "var(--color-primary)",
-              bgcolor: "var(--color-surface-elevated)",
-            },
-            "&.Mui-focused": {
-              color: "var(--color-primary)",
-              bgcolor: "var(--color-surface-elevated)",
-            },
-            "& .MuiOutlinedInput-notchedOutline": {
-              border: "none",
-            },
-            "&:hover .MuiOutlinedInput-notchedOutline": {
-              border: "none",
-            },
-            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-              border: "none",
-            },
-            "& .MuiSelect-select": {
-              py: "6px",
-              pl: 1.5,
-              pr: "28px !important",
-              display: "flex",
-              alignItems: "center",
-            },
-            "& .MuiSvgIcon-root": {
-              color: "var(--color-primary)",
-              fontSize: "1.1rem",
-              right: "6px",
-            },
-          }}
-        >
-          <MenuItem value="date_added">Recently Added</MenuItem>
-          <MenuItem value="title">Title (A-Z)</MenuItem>
-          <MenuItem value="release_year">Release Year (Newest)</MenuItem>
-          <MenuItem value="user_rating">Rating (Highest)</MenuItem>
-        </Select>
-      </FormControl>
-
-      {syncConfig && (
-        <VaultTooltip label={syncConfig.tooltip} enabled={!isSyncing} placement="bottom">
-          <button
-            type="button"
-            onClick={handleSync}
-            disabled={isSyncing}
-            className="border-border text-muted hover:text-foreground hover:bg-surface-elevated/80 flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all disabled:opacity-50"
+        <FormControl size="small" className="border-border bg-surface shrink-0 rounded-lg border">
+          <Select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            displayEmpty
+            sx={{
+              height: 30,
+              fontSize: "0.75rem",
+              fontWeight: 500,
+              borderRadius: "0.5rem",
+              bgcolor: "transparent",
+              color: "var(--color-foreground)",
+              "&:hover": {
+                color: "var(--color-primary)",
+                bgcolor: "var(--color-surface-elevated)",
+              },
+              "&.Mui-focused": {
+                color: "var(--color-primary)",
+                bgcolor: "var(--color-surface-elevated)",
+              },
+              "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+              "&:hover .MuiOutlinedInput-notchedOutline": { border: "none" },
+              "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "none" },
+              "& .MuiSelect-select": {
+                py: "5px",
+                pl: 1.5,
+                pr: "26px !important",
+                display: "flex",
+                alignItems: "center",
+              },
+              "& .MuiSvgIcon-root": {
+                color: "var(--color-primary)",
+                fontSize: "1.1rem",
+                right: "6px",
+              },
+            }}
           >
-            <SyncIcon
-              sx={{ fontSize: 14 }}
-              className={isSyncing ? "text-primary animate-spin" : "text-primary"}
-            />
-            <span className="hidden sm:inline">
-              {isSyncing ? syncConfig.pendingLabel : syncConfig.label}
-            </span>
-          </button>
-        </VaultTooltip>
-      )}
+            <MenuItem value="date_added">Recently Added</MenuItem>
+            <MenuItem value="title">Title (A-Z)</MenuItem>
+            <MenuItem value="release_year">Release Year (Newest)</MenuItem>
+            <MenuItem value="user_rating">Rating (Highest)</MenuItem>
+          </Select>
+        </FormControl>
+
+        <div
+          className="border-border bg-surface flex h-8 shrink-0 items-center gap-0.5 rounded-lg border px-0.5"
+          role="group"
+          aria-label="View layout"
+        >
+          <VaultTooltip label="Poster shelf view" placement="bottom">
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode("shelf")
+                document.cookie = `vault-view-${type}=shelf; path=/; max-age=31536000; SameSite=Lax`
+              }}
+              aria-label="Poster shelf view"
+              aria-pressed={viewMode === "shelf"}
+              className={`flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-md transition-colors ${
+                viewMode === "shelf"
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted hover:text-foreground hover:bg-surface-elevated"
+              }`}
+            >
+              <GridViewIcon sx={{ fontSize: 15 }} />
+            </button>
+          </VaultTooltip>
+          <VaultTooltip label="Compact list view" placement="bottom">
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode("list")
+                document.cookie = `vault-view-${type}=list; path=/; max-age=31536000; SameSite=Lax`
+              }}
+              aria-label="Compact list view"
+              aria-pressed={viewMode === "list"}
+              className={`flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-md transition-colors ${
+                viewMode === "list"
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted hover:text-foreground hover:bg-surface-elevated"
+              }`}
+            >
+              <ViewListIcon sx={{ fontSize: 16 }} />
+            </button>
+          </VaultTooltip>
+        </div>
+      </div>
     </div>
   )
 
   return (
-    <div className="w-full">
-      {title ? (
-        <PageHeader title={title} accent={accent} description={description}>
-          {tabsControls}
-        </PageHeader>
-      ) : (
-        <div className="mb-6 w-full max-w-full min-w-0">{tabsControls}</div>
-      )}
+    <ViewTransition enter="vault-content" default="none">
+      <div className="w-full">
+        {title && (
+          <PageHeader
+            title={title}
+            accent={accent}
+            description={description}
+            action={syncAction}
+          />
+        )}
 
-      {/* Expanded Searchable Filter Tray (Tags or Author / Director) */}
-      {activeTray && (
-        <div className="animate-fade-in border-border bg-surface/80 mb-6 flex flex-col gap-2.5 rounded-xl border p-3 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted font-mono text-[11px] font-semibold tracking-wider uppercase">
-              Filter by {activeTray.label}:
-            </span>
+        {filterBar}
 
-            <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-              <div className="relative flex-1 sm:w-56 sm:flex-initial">
-                <SearchIcon
-                  sx={{ fontSize: 15 }}
-                  className="text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
-                />
-                <input
-                  type="text"
-                  value={filterQuery}
-                  onChange={(e) => setFilterQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && visibleTrayOptions.length === 1) {
-                      e.preventDefault()
-                      activeTray.onToggle(visibleTrayOptions[0].name)
-                    } else if (e.key === "Escape") {
-                      if (filterQuery) setFilterQuery("")
-                      else setOpenFilter(null)
-                    }
-                  }}
-                  placeholder={`Search ${activeTray.plural}...`}
-                  aria-label={`Search ${activeTray.plural}`}
-                  className="bg-background border-border text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/25 h-7 w-full rounded-lg border pr-7 pl-8 text-xs transition-colors focus:ring-2 focus:outline-none"
-                />
-                {filterQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setFilterQuery("")}
-                    aria-label={`Clear ${activeTray.label} search`}
-                    className="text-muted hover:text-foreground absolute top-1/2 right-1.5 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded transition-colors"
-                  >
-                    <CloseIcon sx={{ fontSize: 13 }} className="text-current" />
-                  </button>
-                )}
+        <div>
+          {/* Expanded Searchable Filter Tray (Tags or Author / Director) */}
+          {activeTray && (
+            <div className="animate-fade-in border-border bg-surface/80 mb-6 flex flex-col gap-2.5 rounded-xl border p-3 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted text-xs font-semibold">
+                  Filter by {activeTray.label}
+                </span>
+
+                <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+                  <div className="relative flex-1 sm:w-56 sm:flex-initial">
+                    <SearchIcon
+                      sx={{ fontSize: 15 }}
+                      className="text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+                    />
+                    <input
+                      type="text"
+                      value={filterQuery}
+                      onChange={(e) => setFilterQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && visibleTrayOptions.length === 1) {
+                          e.preventDefault()
+                          activeTray.onToggle(visibleTrayOptions[0].name)
+                        } else if (e.key === "Escape") {
+                          if (filterQuery) setFilterQuery("")
+                          else setOpenFilter(null)
+                        }
+                      }}
+                      placeholder={`Search ${activeTray.plural}...`}
+                      aria-label={`Search ${activeTray.plural}`}
+                      className="bg-background border-border text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/25 h-7 w-full rounded-lg border pr-7 pl-8 text-xs transition-colors focus:ring-2 focus:outline-none"
+                    />
+                    {filterQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setFilterQuery("")}
+                        aria-label={`Clear ${activeTray.label} search`}
+                        className="text-muted hover:text-foreground absolute top-1/2 right-1.5 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded transition-colors"
+                      >
+                        <CloseIcon sx={{ fontSize: 13 }} className="text-current" />
+                      </button>
+                    )}
+                  </div>
+
+                  {activeTray.selectedKeys.size > 0 && (
+                    <button
+                      type="button"
+                      onClick={activeTray.onClear}
+                      className="border-border bg-surface hover:bg-surface-elevated text-muted hover:border-primary/40 hover:text-foreground inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors"
+                    >
+                      <CloseIcon sx={{ fontSize: 13 }} className="text-current" />
+                      <span>Clear</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {activeTray.selectedKeys.size > 0 && (
-                <button
-                  type="button"
-                  onClick={activeTray.onClear}
-                  className="border-border bg-surface hover:bg-surface-elevated text-muted hover:border-primary/40 hover:text-foreground inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors"
-                >
-                  <CloseIcon sx={{ fontSize: 13 }} className="text-current" />
-                  <span>Clear</span>
-                </button>
+              {visibleTrayOptions.length > 0 ? (
+                <div className="custom-scrollbar flex max-h-44 flex-wrap items-center gap-1.5 overflow-y-auto">
+                  {visibleTrayOptions.map(({ name, count }) => {
+                    const isSelected = activeTray.selectedKeys.has(name.toLowerCase())
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => activeTray.onToggle(name)}
+                        className={pillClass(isSelected)}
+                      >
+                        <span>{name}</span>
+                        <span
+                          className={`font-mono text-[10px] ${isSelected ? "text-primary" : "text-muted/70"}`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="text-muted py-1 text-xs">
+                  No {activeTray.plural} matching &ldquo;{filterQuery}&rdquo;.
+                </p>
               )}
             </div>
-          </div>
-
-          {visibleTrayOptions.length > 0 ? (
-            <div className="custom-scrollbar flex max-h-44 flex-wrap items-center gap-1.5 overflow-y-auto">
-              {visibleTrayOptions.map(({ name, count }) => {
-                const isSelected = activeTray.selectedKeys.has(name.toLowerCase())
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => activeTray.onToggle(name)}
-                    className={pillClass(isSelected)}
-                  >
-                    <span>{name}</span>
-                    <span
-                      className={`font-mono text-[10px] ${isSelected ? "text-primary" : "text-muted/70"}`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : (
-            <p className="text-muted py-1 text-xs">
-              No {activeTray.plural} matching &ldquo;{filterQuery}&rdquo;.
-            </p>
           )}
-        </div>
-      )}
 
-      {/* Active Filter Chips when Tray is Collapsed */}
-      {openFilter === null && hasActiveFilters && (
-        <div className="animate-fade-in mb-5 flex flex-wrap items-center gap-1.5">
-          <span className="text-muted mr-1 font-mono text-[11px] font-semibold tracking-wider uppercase">
-            Active:
-          </span>
-          {activeChips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={chip.onRemove}
-              className="bg-primary/15 text-primary border-primary/35 hover:bg-primary/25 inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors"
-            >
-              <span>{chip.label}</span>
-              <CloseIcon sx={{ fontSize: 12 }} className="text-current" aria-hidden="true" />
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={clearAllFilters}
-            className="border-border bg-surface hover:bg-surface-elevated text-muted hover:border-primary/40 hover:text-foreground inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors"
-          >
-            <CloseIcon sx={{ fontSize: 12 }} className="text-current" aria-hidden="true" />
-            <span>Clear all</span>
-          </button>
-        </div>
-      )}
+          {/* Active Filter Chips when Tray is Collapsed */}
+          {openFilter === null && hasActiveFilters && (
+            <div className="animate-fade-in mb-5 flex flex-wrap items-center gap-1.5">
+              <span className="text-muted mr-1 text-xs font-medium">
+                Active:
+              </span>
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="bg-primary/15 text-primary border-primary/35 hover:bg-primary/25 inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors"
+                >
+                  <span>{chip.label}</span>
+                  <CloseIcon sx={{ fontSize: 12 }} className="text-current" aria-hidden="true" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="border-border bg-surface hover:bg-surface-elevated text-muted hover:border-primary/40 hover:text-foreground inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors"
+              >
+                <CloseIcon sx={{ fontSize: 12 }} className="text-current" aria-hidden="true" />
+                <span>Clear all</span>
+              </button>
+            </div>
+          )}
 
-      {/* Media Grid */}
-      <MediaGrid
-        items={filteredItems}
-        emptyMessage={`No items found in ${activeTab.label.toLowerCase()}${
-          emptyParts.length > 0 ? ` matching ${emptyParts.join(" and ")}` : ""
-        }.`}
-      />
-    </div>
+          {/* Media Grid */}
+          <MediaGrid
+            key={activeTab.id}
+            items={filteredItems}
+            viewMode={viewMode}
+            emptyMessage={`No items found in ${activeTab.label.toLowerCase()}${
+              emptyParts.length > 0 ? ` matching ${emptyParts.join(" and ")}` : ""
+            }.`}
+          />
+        </div>
+      </div>
+    </ViewTransition>
   )
 }

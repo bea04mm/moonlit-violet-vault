@@ -13,7 +13,6 @@ import { toast } from "sonner"
 import { PageHeader } from "@/components/layout/PageHeader"
 import FileUploadIcon from "@mui/icons-material/FileUpload"
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera"
-import WarningAmberIcon from "@mui/icons-material/WarningAmber"
 
 /**
  * Renders the Import page, providing drag-and-drop zones and file upload inputs for
@@ -313,17 +312,17 @@ export default function ImportPage() {
     <div className="animate-fade-in space-y-6">
       <PageHeader
         title="Import Data"
-        accent="library sync"
-        description="Bring existing book and media libraries into the Vault."
+        accent="vault sync"
+        description="Bring existing books and watchlists into my vault."
       />
 
       <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
         {/* Screenshot OCR */}
         <div
-          className={`bg-surface shadow-card hover:shadow-card-hover relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border-2 p-6 text-center transition-all duration-300 sm:p-8 ${
+          className={`bg-surface relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border p-6 text-center transition-colors duration-200 sm:p-8 ${
             isDraggingImage
-              ? "border-primary bg-primary/10 scale-[1.01] border-solid shadow-md"
-              : "border-border hover:border-primary/60 hover:bg-surface-hover border-dashed"
+              ? "border-primary bg-primary/10"
+              : "border-border hover:border-primary/45 hover:bg-surface-hover"
           }`}
           onDragOver={handleDragOver}
           onDragEnter={handleDragEnterImage}
@@ -333,7 +332,14 @@ export default function ImportPage() {
           <div className="text-primary bg-primary/10 border-primary/20 mb-1 flex h-12 w-12 items-center justify-center rounded-xl border">
             <PhotoCameraIcon sx={{ fontSize: 24 }} />
           </div>
-          <h2 className="text-foreground text-base font-semibold">Image Spine Scanner</h2>
+          <div className="flex flex-col items-center">
+            <h2 className="text-foreground text-base font-semibold">
+              Photo &amp; Screenshot Import
+            </h2>
+            <span className="font-handwriting text-accent text-lg leading-none select-none">
+              from your camera roll
+            </span>
+          </div>
           <p className="text-muted max-w-sm text-xs">
             Drop a screenshot of a movie list, or a photo of a bookshelf or recipe. Titles will be
             extracted and saved.
@@ -344,10 +350,10 @@ export default function ImportPage() {
               className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold transition-all duration-200 select-none ${
                 isExtracting
                   ? "bg-surface-elevated text-muted border-border cursor-not-allowed border opacity-60"
-                  : "bg-primary hover:bg-primary-hover dark:text-primary-fg shadow-card hover:shadow-card-hover border-primary/30 border text-white active:scale-95"
+                  : "bg-primary hover:bg-primary-hover text-primary-fg shadow-card hover:shadow-card-hover border-primary/30 border active:scale-95"
               }`}
             >
-              <PhotoCameraIcon sx={{ fontSize: 16, color: "#ffffff" }} className="text-white" />
+              <PhotoCameraIcon sx={{ fontSize: 16 }} />
               <span>{isExtracting ? "Extracting..." : "Upload Image"}</span>
               <input
                 type="file"
@@ -381,8 +387,8 @@ export default function ImportPage() {
 
           {extractedTitles.length > 0 && (
             <div className="mt-3 w-full max-w-xs text-left">
-              <p className="text-primary mb-1.5 font-mono text-[11px] font-semibold tracking-wider uppercase">
-                Ingesting Titles
+              <p className="text-primary mb-1.5 text-xs font-semibold">
+                Adding titles
               </p>
               <ul className="text-foreground bg-surface-elevated border-border divide-border max-h-32 divide-y overflow-y-auto rounded-lg border p-2.5 text-xs">
                 {extractedTitles.map((t, i) => (
@@ -416,10 +422,10 @@ export default function ImportPage() {
 
         {/* Goodreads CSV */}
         <div
-          className={`bg-surface shadow-card hover:shadow-card-hover relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border-2 p-6 text-center transition-all duration-300 sm:p-8 ${
+          className={`bg-surface relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border p-6 text-center transition-colors duration-200 sm:p-8 ${
             isDraggingCSV
-              ? "border-primary bg-primary/10 scale-[1.01] border-solid shadow-md"
-              : "border-border hover:border-primary/60 hover:bg-surface-hover border-dashed"
+              ? "border-primary bg-primary/10"
+              : "border-border hover:border-primary/45 hover:bg-surface-hover"
           }`}
           onDragOver={handleDragOver}
           onDragEnter={handleDragEnterCSV}
@@ -429,7 +435,12 @@ export default function ImportPage() {
           <div className="text-primary bg-primary/10 border-primary/20 mb-1 flex h-12 w-12 items-center justify-center rounded-xl border">
             <FileUploadIcon sx={{ fontSize: 24 }} />
           </div>
-          <h2 className="text-foreground text-base font-semibold">Goodreads CSV</h2>
+          <div className="flex flex-col items-center">
+            <h2 className="text-foreground text-base font-semibold">Goodreads CSV</h2>
+            <span className="font-handwriting text-accent text-lg leading-none select-none">
+              reading shelves
+            </span>
+          </div>
           <p className="text-muted max-w-sm text-xs">
             Export your library from Goodreads and upload the CSV here to automatically sync your
             reading vault.
@@ -440,10 +451,10 @@ export default function ImportPage() {
               className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold transition-all duration-200 select-none ${
                 isUploading
                   ? "bg-surface-elevated text-muted border-border cursor-not-allowed border opacity-60"
-                  : "bg-primary hover:bg-primary-hover dark:text-primary-fg shadow-card hover:shadow-card-hover border-primary/30 border text-white active:scale-95"
+                  : "bg-primary hover:bg-primary-hover text-primary-fg shadow-card hover:shadow-card-hover border-primary/30 border active:scale-95"
               }`}
             >
-              <FileUploadIcon sx={{ fontSize: 16, color: "#ffffff" }} className="text-white" />
+              <FileUploadIcon sx={{ fontSize: 16 }} />
               <span>{isUploading ? `Importing... ${progress}%` : "Select CSV"}</span>
               <input
                 type="file"
@@ -463,11 +474,7 @@ export default function ImportPage() {
                   style={{ width: `${progress}%` }}
                 />
               </div>
-              <p className="text-muted mt-1 flex items-center gap-1.5 font-mono text-[11px]">
-                <WarningAmberIcon
-                  sx={{ fontSize: 13 }}
-                  className="text-amber-500 dark:text-amber-400"
-                />{" "}
+              <p className="text-muted mt-1 text-xs">
                 Keep this page open until finished.
               </p>
             </div>

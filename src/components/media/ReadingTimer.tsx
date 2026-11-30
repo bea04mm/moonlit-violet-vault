@@ -11,6 +11,8 @@
 
 import { useState, useEffect } from "react"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
+import PlayArrowIcon from "@mui/icons-material/PlayArrow"
+import StopIcon from "@mui/icons-material/Stop"
 
 /**
  * Props for ReadingTimer.
@@ -142,13 +144,13 @@ export function ReadingTimer({ itemId, onStop }: ReadingTimerProps) {
           }`}
           aria-label={isRunning ? "Stop Reading Session" : "Start Reading Session"}
         >
-          {isRunning ? "⏹" : "▶"}
+          {isRunning ? <StopIcon sx={{ fontSize: 18 }} /> : <PlayArrowIcon sx={{ fontSize: 18 }} />}
         </button>
       </VaultTooltip>
 
       <div className="flex flex-col">
-        <span className="text-primary text-[10px] font-medium tracking-wider uppercase">
-          {isRunning ? "Reading now..." : "Live Stopwatch"}
+        <span className="text-primary text-xs font-medium">
+          {isRunning ? "Reading now..." : "Reading timer"}
         </span>
         <span
           className={`font-mono text-base font-semibold ${isRunning ? "text-primary font-bold" : "text-foreground"}`}

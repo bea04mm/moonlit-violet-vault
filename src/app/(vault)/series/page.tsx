@@ -6,6 +6,7 @@
  */
 import { Suspense } from "react"
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import { getMediaList } from "@/lib/services/mediaService"
 import { TabbedDashboard, TabbedDashboardLoading } from "@/components/media/TabbedDashboard"
 
@@ -43,9 +44,13 @@ async function SeriesList() {
 /**
  * Renders the TV Series gallery page, wrapping the series list in a Suspense boundary with a skeleton fallback.
  */
-export default function SeriesPage() {
+export default async function SeriesPage() {
+  const cookieStore = await cookies()
+  const savedView = cookieStore.get("vault-view-series")?.value
+  const initialViewMode = savedView === "list" ? "list" : "shelf"
+
   return (
-    <div className="animate-fade-in">
+    <div>
       <Suspense
         fallback={
           <TabbedDashboardLoading
@@ -53,6 +58,7 @@ export default function SeriesPage() {
             title="Series"
             accent="tv & seasons"
             description="TV shows and seasonal trackers."
+            initialViewMode={initialViewMode}
           />
         }
       >

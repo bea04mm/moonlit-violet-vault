@@ -18,7 +18,7 @@ import type { MediaItem } from "@/lib/supabase/database.types"
  * @param items - The full list of favourites; duplicated internally if count < 10.
  */
 export function FavoritesCarousel({ items }: { items: MediaItem[] }) {
-  const [emblaRef] = useEmblaCarousel({ loop: true, align: "start", skipSnaps: false }, [
+  const [emblaRef] = useEmblaCarousel({ loop: true, align: "center", skipSnaps: false }, [
     Autoplay({ delay: 4000, stopOnInteraction: true }),
   ])
 
@@ -33,16 +33,16 @@ export function FavoritesCarousel({ items }: { items: MediaItem[] }) {
 
   return (
     <div
-      className="overflow-hidden px-[calc(7.5vw-1rem)] sm:px-[calc((100%-26rem)/2)] md:px-0"
+      className="overflow-hidden"
       ref={emblaRef}
     >
-      <div className="flex pt-2 pb-4">
+      <div className="flex pt-1 pb-2">
         {displayItems.map((item, index) => (
           <div
             key={`${item.id}-${index}`}
-            className="mr-4 h-40 w-[85vw] shrink-0 sm:h-48 sm:w-92 md:w-[calc((100%-1rem)/2)] xl:w-[calc((100%-2rem)/3)]"
+            className="mr-4 w-[42vw] shrink-0 sm:w-40 md:w-44"
           >
-            <MediaCard item={item} disableGestures={true} priority={index < 3} />
+            <MediaCard item={item} priority={index < 4} />
           </div>
         ))}
       </div>

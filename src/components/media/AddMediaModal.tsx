@@ -26,6 +26,11 @@ import {
 import type { MediaType, MediaItem } from "@/lib/supabase/database.types"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
+import MovieIcon from "@mui/icons-material/Movie"
+import TvIcon from "@mui/icons-material/Tv"
+import MenuBookIcon from "@mui/icons-material/MenuBook"
+import RestaurantMenuIcon from "@mui/icons-material/RestaurantMenu"
+import CloseIcon from "@mui/icons-material/Close"
 
 /**
  * Props for the AddMediaModal component.
@@ -139,12 +144,9 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
         {/* Header */}
         <div className="border-border border-b p-5">
           <div className="mb-3.5 flex items-center justify-between">
-            <div className="flex items-baseline gap-2">
-              <h2 className="font-display text-foreground text-lg font-semibold tracking-tight">
-                Add to Vault
-              </h2>
-              <span className="font-handwriting text-accent text-sm select-none">quick search</span>
-            </div>
+            <h2 className="font-display text-foreground text-lg font-semibold tracking-tight">
+              Add to Vault
+            </h2>
             <VaultTooltip label="Close (Esc)" placement="left">
               <button
                 type="button"
@@ -152,7 +154,7 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
                 className="text-muted hover:text-primary hover:bg-surface-elevated cursor-pointer rounded-lg p-1.5 text-xs transition-colors"
                 aria-label="Close"
               >
-                ✕
+                <CloseIcon sx={{ fontSize: 16 }} />
               </button>
             </VaultTooltip>
           </div>
@@ -261,14 +263,16 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
                         unoptimized
                       />
                     ) : (
-                      <span className="absolute inset-0 flex items-center justify-center text-lg opacity-30">
-                        {type === "movie"
-                          ? "🎬"
-                          : type === "series"
-                            ? "📺"
-                            : type === "book"
-                              ? "📚"
-                              : "🍳"}
+                      <span className="text-primary/60 absolute inset-0 flex items-center justify-center">
+                        {type === "movie" ? (
+                          <MovieIcon sx={{ fontSize: 18 }} />
+                        ) : type === "series" ? (
+                          <TvIcon sx={{ fontSize: 18 }} />
+                        ) : type === "book" ? (
+                          <MenuBookIcon sx={{ fontSize: 18 }} />
+                        ) : (
+                          <RestaurantMenuIcon sx={{ fontSize: 18 }} />
+                        )}
                       </span>
                     )}
                   </div>

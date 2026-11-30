@@ -1,7 +1,5 @@
 /**
- * Responsive grid that renders a list of MediaCard components with framer-motion
- * enter/exit animations. Displays an empty-state illustration when the list is empty.
- * Client component because Framer Motion's AnimatePresence requires a client context.
+ * Responsive shelf / index layout for a list of MediaCard items.
  *
  * @packageDocumentation
  */
@@ -10,7 +8,6 @@
 import type { MediaItem } from "@/lib/supabase/database.types"
 import { MediaCard } from "./MediaCard"
 import NightlightIcon from "@mui/icons-material/Nightlight"
-import { motion, AnimatePresence } from "framer-motion"
 
 /**
  * Props for the MediaGrid component.
@@ -21,42 +18,47 @@ export interface MediaGridProps {
    * Message shown when the filtered list is empty.
    */
   emptyMessage?: string
+  /**
+   * Poster shelf grid vs compact index list.
+   */
+  viewMode?: "shelf" | "list"
 }
 
 /**
- * Responsive grid layout for media cards.
+ * Responsive poster shelf or compact index view for vault media items.
  */
 export function MediaGrid({
   items,
   emptyMessage = "Nothing here yet. Start adding to vault!",
+  viewMode = "shelf",
 }: MediaGridProps) {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
-        <div className="mb-4">
-          <NightlightIcon sx={{ fontSize: 48 }} className="text-primary/60" />
-        </div>
-        <p className="text-muted max-w-xs text-sm">{emptyMessage}</p>
+        <NightlightIcon sx={{ fontSize: 42 }} className="text-primary/50 mb-3" />
+        <p className="font-handwriting text-accent mb-1 text-2xl select-none">
+          nothing on this shelf yet
+        </p>
+        <p className="text-muted max-w-xs text-xs">{emptyMessage}</p>
+      </div>
+    )
+  }
+
+  if (viewMode === "list") {
+    return (
+      <div className="border-border bg-surface divide-border divide-y overflow-hidden rounded-xl border">
+        {items.map((item, index) => (
+          <MediaCard key={item.id} item={item} priority={index < 12} variant="row" />
+        ))}
       </div>
     )
   }
 
   return (
-    <motion.div layout className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <AnimatePresence>
-        {items.map((item, index) => (
-          <motion.div
-            key={item.id}
-            layout
-            initial={false}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.2 }}
-          >
-            <MediaCard item={item} priority={index < 12} />
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </motion.div>
+    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+      {items.map((item, index) => (
+        <MediaCard key={item.id} item={item} priority={index < 12} variant="shelf" />
+      ))}
+    </div>
   )
 }
