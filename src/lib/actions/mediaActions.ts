@@ -868,7 +868,10 @@ export async function searchGoogleBooks(query: string) {
      * The parsed JSON data payload containing the Google Books search results.
      */
     const data = await res.json()
-    return data.items || []
+    if (!Array.isArray(data.items) || data.items.length === 0) {
+      return await searchOpenLibrary(query)
+    }
+    return data.items
   } catch (error) {
     console.warn("Failed to search Google Books, trying OpenLibrary...", error)
     return await searchOpenLibrary(query)

@@ -42,6 +42,10 @@ const COMMON_TYPES = [
   "Season 3",
   "Animated Series",
   "Animated Film",
+  "Book",
+  "Novel",
+  "Graphic Novel",
+  "Manga",
   "Short / One-Shot",
   "Special",
 ]
@@ -139,7 +143,7 @@ export function FranchiseItemEditorModal({
               <p className="text-muted text-xs">
                 {isEditing
                   ? "Update release date, era grouping, runtime or title details."
-                  : "Add a new film, series season, or milestone to this viewing slate."}
+                  : "Add a new film, series season, book, or milestone to this slate."}
               </p>
             </div>
           </div>

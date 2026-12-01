@@ -14,6 +14,8 @@ import { createClient } from "@/lib/supabase/server"
 import { getMediaRepository } from "@/lib/repositories/mediaRepository"
 import { FranchiseItem, parseChecklistMarkdown } from "@/data/franchises/franchiseData"
 import type { MediaItem, MediaType, MediaStatus, SeasonData } from "@/lib/supabase/database.types"
+import { resolveFranchiseMediaType } from "@/lib/utils/franchiseTitle"
+import { searchGoogleBooks, fetchBookDetails } from "@/lib/actions/mediaActions"
 
 /**
  * Candidate Gemini models in order of preference.
@@ -39,7 +41,7 @@ export interface FranchiseSummary {
 }
 
 export interface TmdbSearchResultItem {
-  id: number
+  id: number | string
   title: string
   year?: number
   coverUrl?: string
@@ -54,6 +56,8 @@ export interface FranchiseVaultItem extends FranchiseItem {
   vaultType: MediaType
   coverUrl?: string | null
   tmdbId?: number | null
+  googleBooksId?: string | null
+  totalPages?: number | null
   seasonNumber?: number | null
 }
 
@@ -92,27 +96,44 @@ function normalizeTitle(title: string): string {
 }
 
 /**
- * Determines whether a franchise title represents a TV Series or a Movie.
- */
-function resolveMediaType(typeString: string): MediaType {
-  const lower = typeString.toLowerCase()
-  if (
-    lower.includes("series") ||
-    lower.includes("season") ||
-    lower.includes("serial") ||
-    lower.includes("show")
-  ) {
-    return "series"
-  }
-  return "movie"
-}
-
-/**
  * Extracts a numeric season number from a type string (e.g. "Season 1", "Season 2", "Animated Series S1").
  */
 function extractSeasonNumber(typeStr: string): number | null {
   const match = typeStr.match(/season\s*(\d+)/i) || typeStr.match(/s(\d+)/i)
   return match ? parseInt(match[1], 10) : null
+}
+
+function sumSeasonMinutes(sData: SeasonData | undefined, avgEpMinutes: number): number {
+  if (!sData) return 0
+  const episodes = sData.episodes ? Object.values(sData.episodes) : []
+  if (episodes.length > 0) {
+    const sum = episodes.reduce((acc, ep) => acc + (ep.runtime_minutes || avgEpMinutes), 0)
+    if (sum > 0) return sum
+  }
+  return sData.total > 0 && avgEpMinutes > 0 ? sData.total * avgEpMinutes : 0
+}
+
+function computeSeriesRuntime(
+  seasonProgress: Record<string, SeasonData> | null | undefined,
+  avgEpMinutes: number | null | undefined,
+  episodeCount: number | null | undefined,
+  seasonNum: number | null,
+  fallback: number
+): number {
+  const avg = avgEpMinutes || 0
+  if (seasonProgress) {
+    if (seasonNum !== null) {
+      const mins = sumSeasonMinutes(seasonProgress[String(seasonNum)], avg)
+      if (mins > 0) return mins
+    } else {
+      const total = Object.entries(seasonProgress)
+        .filter(([k]) => k !== "0")
+        .reduce((acc, [, s]) => acc + sumSeasonMinutes(s, avg), 0)
+      if (total > 0) return total
+    }
+  }
+  if (episodeCount && avg > 0) return episodeCount * avg
+  return fallback
 }
 
 async function loadFranchiseRow(supabase: any, universe: string) {
@@ -203,23 +224,25 @@ export async function getFranchiseItemsWithVault(
       accentColor: dbData.accent_color || "#8B6CE8",
     }
 
-    // Index vault items by normalized title
+    // Index vault items by type + normalized title (with title-only fallback)
     const vaultMap = new Map<string, MediaItem>()
     allVaultItems.forEach((v) => {
-      vaultMap.set(normalizeTitle(v.title), v)
+      const norm = normalizeTitle(v.title)
+      vaultMap.set(`${v.type}:${norm}`, v)
+      if (!vaultMap.has(norm)) vaultMap.set(norm, v)
     })
 
     let inVaultCount = 0
 
     const items: FranchiseVaultItem[] = catalogItems.map((cat) => {
       const norm = normalizeTitle(cat.title)
-      const vaultMatch = vaultMap.get(norm)
-      const vaultType = resolveMediaType(cat.type)
+      const vaultType = resolveFranchiseMediaType(cat.type)
+      const vaultMatch = vaultMap.get(`${vaultType}:${norm}`) || vaultMap.get(norm)
       const seasonNum = extractSeasonNumber(cat.type)
 
       if (vaultMatch) {
         inVaultCount++
-        let isWatched = vaultMatch.status === "watched"
+        let isWatched = vaultMatch.status === "watched" || vaultMatch.status === "read"
         let coverUrl = vaultMatch.cover_url || cat.coverUrl
 
         // If it's a TV series with seasons, determine watched status and season artwork specifically
@@ -233,6 +256,17 @@ export async function getFranchiseItemsWithVault(
           }
         }
 
+        const computedRuntime =
+          vaultType === "series"
+            ? computeSeriesRuntime(
+                vaultMatch.season_progress as Record<string, SeasonData> | null,
+                vaultMatch.runtime_minutes,
+                vaultMatch.episode_count,
+                seasonNum,
+                cat.runtime
+              )
+            : vaultMatch.runtime_minutes || cat.runtime
+
         return {
           ...cat,
           vaultId: vaultMatch.id,
@@ -242,8 +276,10 @@ export async function getFranchiseItemsWithVault(
           vaultType: vaultMatch.type,
           coverUrl,
           tmdbId: vaultMatch.tmdb_id || cat.tmdbId,
+          googleBooksId: vaultMatch.google_books_id || null,
+          totalPages: vaultMatch.total_pages || null,
           seasonNumber: seasonNum,
-          runtime: vaultMatch.runtime_minutes || cat.runtime,
+          runtime: computedRuntime,
         }
       }
 
@@ -282,6 +318,31 @@ async function fetchTmdbMetadata(
   type: MediaType,
   year?: number
 ): Promise<Partial<MediaItem>> {
+  if (type === "book") {
+    try {
+      const results = await searchGoogleBooks(title.trim())
+      const match = results?.[0]
+      if (!match) return {}
+      const info = match.volumeInfo || {}
+      const details = match.id ? await fetchBookDetails(match.id, title) : null
+      const coverUrl =
+        details?.coverUrl ||
+        info.imageLinks?.thumbnail?.replace("http://", "https://") ||
+        undefined
+      return {
+        google_books_id: match.id || undefined,
+        cover_url: coverUrl,
+        synopsis: details?.synopsis || info.description || undefined,
+        genres: details?.genres?.length ? details.genres : info.categories || undefined,
+        total_pages: details?.totalPages || info.pageCount || undefined,
+        author: details?.author || (Array.isArray(info.authors) ? info.authors.join(", ") : undefined),
+        ingestion_source: "api_enrichment",
+      }
+    } catch {
+      return {}
+    }
+  }
+
   const apiKey = process.env.TMDB_API_KEY
   if (!apiKey) return {}
 
@@ -467,7 +528,9 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
     // Index vault items
     const vaultMap = new Map<string, MediaItem>()
     allVaultItems.forEach((v) => {
-      vaultMap.set(normalizeTitle(v.title), v)
+      const norm = normalizeTitle(v.title)
+      vaultMap.set(`${v.type}:${norm}`, v)
+      if (!vaultMap.has(norm)) vaultMap.set(norm, v)
     })
 
     let enrichedCount = 0
@@ -479,16 +542,20 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
       for (let i = 0; i < catalogItems.length; i++) {
         const item = catalogItems[i]
         const norm = normalizeTitle(item.title)
-        const vaultMatch = vaultMap.get(norm)
-        const mediaType = resolveMediaType(item.type)
+        const mediaType = resolveFranchiseMediaType(item.type)
+        const vaultMatch = vaultMap.get(`${mediaType}:${norm}`) || vaultMap.get(norm)
 
-        // Enrich if missing TMDB data in checklist OR in vault
-        const needsChecklistEnrich = !item.coverUrl || !item.tmdbId
-        const needsVaultEnrich = vaultMatch && (!vaultMatch.tmdb_id || !vaultMatch.cover_url)
+        // Enrich if missing metadata in checklist OR in vault
+        const needsChecklistEnrich =
+          !item.coverUrl || (mediaType !== "book" && !item.tmdbId)
+        const needsVaultEnrich =
+          vaultMatch &&
+          (!vaultMatch.cover_url ||
+            (mediaType === "book" ? !vaultMatch.google_books_id : !vaultMatch.tmdb_id))
 
         if (needsChecklistEnrich || needsVaultEnrich) {
           const tmdbData = await fetchTmdbMetadata(item.title, mediaType, item.year)
-          if (tmdbData.tmdb_id || tmdbData.cover_url) {
+          if (tmdbData.tmdb_id || tmdbData.google_books_id || tmdbData.cover_url) {
             if (tmdbData.cover_url && item.coverUrl !== tmdbData.cover_url) {
               item.coverUrl = tmdbData.cover_url
               catalogModified = true
@@ -497,8 +564,18 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
               item.tmdbId = tmdbData.tmdb_id
               catalogModified = true
             }
-            if (tmdbData.runtime_minutes && item.runtime !== tmdbData.runtime_minutes) {
-              item.runtime = tmdbData.runtime_minutes
+            const nextRuntime =
+              mediaType === "series"
+                ? computeSeriesRuntime(
+                    tmdbData.season_progress as Record<string, SeasonData> | null,
+                    tmdbData.runtime_minutes,
+                    tmdbData.episode_count,
+                    extractSeasonNumber(item.type),
+                    item.runtime
+                  )
+                : tmdbData.runtime_minutes || item.runtime
+            if (nextRuntime && item.runtime !== nextRuntime) {
+              item.runtime = nextRuntime
               catalogModified = true
             }
 
@@ -518,8 +595,9 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
       // General vault-wide enrichment fallback for all franchise-tagged vault items
       const franchiseVaultItems = allVaultItems.filter(
         (item) =>
-          (item.type === "movie" || item.type === "series") &&
-          (!item.tmdb_id || !item.cover_url)
+          (item.type === "movie" || item.type === "series" || item.type === "book") &&
+          (!item.cover_url ||
+            (item.type === "book" ? !item.google_books_id : !item.tmdb_id))
       )
 
       for (const item of franchiseVaultItems) {
@@ -533,6 +611,7 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
 
     revalidatePath("/movies")
     revalidatePath("/series")
+    revalidatePath("/books")
     revalidatePath("/franchises")
     if (universe) revalidatePath(`/franchises/${universe}`)
     revalidatePath("/")
@@ -541,7 +620,7 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
       success: true,
       enrichedCount,
       totalChecked: universe ? catalogItems.length : allVaultItems.length,
-      message: `Enriched ${enrichedCount} ${franchiseName} titles with official TMDB API metadata and artwork.`,
+      message: `Enriched ${enrichedCount} ${franchiseName} titles with metadata and artwork.`,
     }
   } catch (error: any) {
     console.error("[enrichAllFranchiseItemsAction] Error:", error)
@@ -562,10 +641,31 @@ export async function searchTmdbForLinking(
   query: string,
   type: MediaType
 ): Promise<TmdbSearchResultItem[]> {
-  const apiKey = process.env.TMDB_API_KEY
-  if (!apiKey || !query.trim()) return []
-
+  if (!query.trim()) return []
   const cleanQuery = query.trim()
+
+  if (type === "book") {
+    try {
+      const books = await searchGoogleBooks(cleanQuery)
+      return (books || []).slice(0, 8).map((b: any) => {
+        const info = b.volumeInfo || {}
+        const yearMatch = String(info.publishedDate || "").match(/\d{4}/)
+        return {
+          id: b.id,
+          title: info.title || cleanQuery,
+          year: yearMatch ? parseInt(yearMatch[0], 10) : undefined,
+          coverUrl: info.imageLinks?.thumbnail?.replace("http://", "https://"),
+          overview: info.description,
+          mediaType: "book" as const,
+        }
+      })
+    } catch {
+      return []
+    }
+  }
+
+  const apiKey = process.env.TMDB_API_KEY
+  if (!apiKey) return []
 
   // 1. Direct numeric TMDB ID lookup
   if (/^\d+$/.test(cleanQuery)) {
@@ -631,7 +731,8 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
   franchiseTitle: string
   franchiseEra: string
   mediaType: MediaType
-  tmdbId: number
+  tmdbId?: number
+  bookId?: string
   seasonNumber?: number
   vaultId?: string
 }): Promise<{
@@ -639,10 +740,13 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
   vaultId?: string
   coverUrl?: string
   runtime?: number
+  totalPages?: number
   message: string
 }> {
   const apiKey = process.env.TMDB_API_KEY
-  if (!apiKey) return { success: false, message: "TMDB API key is missing." }
+  if (params.mediaType !== "book" && !apiKey) {
+    return { success: false, message: "TMDB API key is missing." }
+  }
 
   try {
     const repo = await getMediaRepository()
@@ -656,13 +760,24 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
     let genres: string[] | undefined = undefined
     let runtimeMinutes: number | undefined = undefined
     let director: string | undefined = undefined
+    let author: string | undefined = undefined
+    let totalPages: number | undefined = undefined
     let releaseYear: number | undefined = undefined
     let seasonCount: number | null = null
     let episodeCount: number | null = null
     let seasonProgress: any = null
     let tmdbStatus: string | undefined = undefined
 
-    if (params.mediaType === "movie") {
+    if (params.mediaType === "book") {
+      if (!params.bookId) throw new Error("Missing book ID.")
+      const details = await fetchBookDetails(params.bookId, params.franchiseTitle)
+      coverUrl = details?.coverUrl || undefined
+      synopsis = details?.synopsis || undefined
+      genres = details?.genres || undefined
+      totalPages = details?.totalPages || undefined
+      author = details?.author || undefined
+      releaseYear = details?.releaseYear || undefined
+    } else if (params.mediaType === "movie") {
       const res = await fetch(
         `https://api.themoviedb.org/3/movie/${params.tmdbId}?api_key=${apiKey}&append_to_response=credits`
       )
@@ -742,12 +857,15 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
 
     if (finalVaultId) {
       await repo.update(finalVaultId, {
-        tmdb_id: params.tmdbId,
+        tmdb_id: params.tmdbId ?? null,
+        google_books_id: params.bookId ?? null,
         cover_url: coverUrl || null,
         synopsis: synopsis || null,
         genres: genres || null,
         runtime_minutes: runtimeMinutes || null,
         director: director || null,
+        author: author || null,
+        total_pages: totalPages || null,
         release_year: releaseYear,
         season_count: seasonCount,
         episode_count: episodeCount,
@@ -758,17 +876,22 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
     } else {
       const all = await repo.findAll()
       const norm = normalizeTitle(params.franchiseTitle)
-      const existing = all.find((i) => normalizeTitle(i.title) === norm)
+      const existing = all.find(
+        (i) => i.type === params.mediaType && normalizeTitle(i.title) === norm
+      )
 
       if (existing) {
         finalVaultId = existing.id
         await repo.update(existing.id, {
-          tmdb_id: params.tmdbId,
+          tmdb_id: params.tmdbId ?? existing.tmdb_id,
+          google_books_id: params.bookId ?? existing.google_books_id,
           cover_url: coverUrl || null,
           synopsis: synopsis || existing.synopsis,
           genres: genres || existing.genres,
           runtime_minutes: runtimeMinutes || existing.runtime_minutes,
           director: director || existing.director,
+          author: author || existing.author,
+          total_pages: totalPages || existing.total_pages,
           season_count: seasonCount ?? existing.season_count,
           episode_count: episodeCount ?? existing.episode_count,
           season_progress: seasonProgress || existing.season_progress,
@@ -780,14 +903,17 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
           type: params.mediaType,
           title: params.franchiseTitle,
           release_year: releaseYear || 2026,
-          runtime_minutes: runtimeMinutes || 120,
-          status: "want_to_watch",
+          runtime_minutes: params.mediaType === "book" ? null : runtimeMinutes || 120,
+          status: params.mediaType === "book" ? "want_to_read" : "want_to_watch",
           tags: requiredTags,
-          tmdb_id: params.tmdbId,
+          tmdb_id: params.tmdbId ?? null,
+          google_books_id: params.bookId ?? null,
           cover_url: coverUrl || null,
           synopsis: synopsis || null,
           genres: genres || null,
           director: director || null,
+          author: author || null,
+          total_pages: totalPages || null,
           season_count: seasonCount,
           episode_count: episodeCount,
           season_progress: seasonProgress,
@@ -800,27 +926,43 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
 
     revalidatePath("/movies")
     revalidatePath("/series")
+    revalidatePath("/books")
     revalidatePath("/franchises")
     revalidatePath("/")
+
+    const computedRuntime =
+      params.mediaType === "series"
+        ? computeSeriesRuntime(
+            seasonProgress,
+            runtimeMinutes,
+            episodeCount,
+            params.seasonNumber ?? extractSeasonNumber(params.franchiseTitle),
+            runtimeMinutes || 0
+          )
+        : runtimeMinutes
 
     return {
       success: true,
       vaultId: finalVaultId,
       coverUrl,
-      runtime: runtimeMinutes,
-      message: `Successfully connected "${params.franchiseTitle}" to TMDB (ID: ${params.tmdbId})!`,
+      runtime: computedRuntime,
+      totalPages,
+      message:
+        params.mediaType === "book"
+          ? `Connected "${params.franchiseTitle}" to book metadata!`
+          : `Successfully connected "${params.franchiseTitle}" to TMDB (ID: ${params.tmdbId})!`,
     }
   } catch (err: any) {
     console.error("[manuallyConnectFranchiseTmdbAction] Error:", err)
     return {
       success: false,
-      message: err.message || "Failed to connect TMDB item",
+      message: err.message || "Failed to connect item",
     }
   }
 }
 
 /**
- * Disconnects an existing TMDB match from a vault franchise title.
+ * Disconnects an existing TMDB or book metadata match from a vault franchise title.
  */
 export async function disconnectFranchiseTmdbAction(vaultId: string): Promise<{
   success: boolean
@@ -830,12 +972,14 @@ export async function disconnectFranchiseTmdbAction(vaultId: string): Promise<{
     const repo = await getMediaRepository()
     await repo.update(vaultId, {
       tmdb_id: null,
+      google_books_id: null,
       cover_url: null,
       ingestion_source: "manual",
     })
 
     revalidatePath("/movies")
     revalidatePath("/series")
+    revalidatePath("/books")
     revalidatePath("/franchises")
     revalidatePath("/")
 
@@ -864,7 +1008,8 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
     const seenSeries = new Set<string>()
     existing.forEach((item) => {
       const norm = normalizeTitle(item.title)
-      existingMap.set(norm, item)
+      existingMap.set(`${item.type}:${norm}`, item)
+      if (!existingMap.has(norm)) existingMap.set(norm, item)
       if (item.type === "series") seenSeries.add(norm)
     })
 
@@ -888,8 +1033,8 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
     for (let i = 0; i < catalog.length; i++) {
       const item = catalog[i]
       const norm = normalizeTitle(item.title)
-      const matched = existingMap.get(norm)
-      const mediaType = resolveMediaType(item.type)
+      const mediaType = resolveFranchiseMediaType(item.type)
+      const matched = existingMap.get(`${mediaType}:${norm}`) || existingMap.get(norm)
 
       // Prevent creating multiple vault items for different seasons of the same TV show
       if (mediaType === "series") {
@@ -909,7 +1054,10 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
         if (mergedTags.length !== currentTags.length) {
           updates.tags = mergedTags
         }
-        if (!matched.tmdb_id || !matched.cover_url) {
+        if (
+          !matched.cover_url ||
+          (mediaType === "book" ? !matched.google_books_id : !matched.tmdb_id)
+        ) {
           const tmdbData = await fetchTmdbMetadata(item.title, mediaType, item.year)
           Object.assign(updates, tmdbData)
         }
@@ -923,8 +1071,15 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
           type: mediaType,
           title: item.title,
           release_year: item.year,
-          runtime_minutes: item.runtime || (mediaType === "movie" ? 120 : 300),
-          status: item.watched ? "watched" : "want_to_watch",
+          runtime_minutes:
+            mediaType === "book" ? null : item.runtime || (mediaType === "movie" ? 120 : 300),
+          status: item.watched
+            ? mediaType === "book"
+              ? "read"
+              : "watched"
+            : mediaType === "book"
+              ? "want_to_read"
+              : "want_to_watch",
           synopsis: `${item.era} — ${item.type} (${item.releaseDate})`,
           tags: requiredTags,
           ingestion_source: "api_enrichment",
@@ -944,6 +1099,7 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
 
     revalidatePath("/movies")
     revalidatePath("/series")
+    revalidatePath("/books")
     revalidatePath("/franchises")
     revalidatePath("/")
 
@@ -951,7 +1107,7 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
       success: true,
       createdCount,
       updatedCount,
-      message: `Successfully populated ${createdCount} titles into your Vault (${updatedCount} updated). Movies appear in Movies, Series appear in Series!`,
+      message: `Successfully populated ${createdCount} titles into your Vault (${updatedCount} updated). Movies appear in Movies, Series in Series, and Books in Books!`,
     }
   } catch (error: any) {
     console.error("[populateFranchiseToVaultAction] Error:", error)
@@ -1033,8 +1189,15 @@ export async function toggleVaultItemWatchedAction(
       }
     }
 
-    // Default movie or general item toggle
-    const newStatus: MediaStatus = newWatched ? "watched" : "want_to_watch"
+    // Default movie, book, or general item toggle
+    const newStatus: MediaStatus =
+      mediaType === "book"
+        ? newWatched
+          ? "read"
+          : "want_to_read"
+        : newWatched
+          ? "watched"
+          : "want_to_watch"
     await repo.update(vaultId, {
       status: newStatus,
       date_completed: newWatched ? new Date().toISOString() : null,
@@ -1042,7 +1205,9 @@ export async function toggleVaultItemWatchedAction(
 
     revalidatePath("/movies")
     revalidatePath("/series")
+    revalidatePath("/books")
     revalidatePath(`/series/${vaultId}`)
+    revalidatePath(`/books/${vaultId}`)
     revalidatePath("/franchises")
     revalidatePath("/")
 
@@ -1067,7 +1232,7 @@ export async function addAiProjectToVaultAction(project: {
 }): Promise<{ success: boolean; item?: MediaItem; error?: string }> {
   try {
     const repo = await getMediaRepository()
-    const mediaType = resolveMediaType(project.type)
+    const mediaType = resolveFranchiseMediaType(project.type)
     const supabase = await createClient()
     const franchiseRow = await loadFranchiseRow(supabase as any, project.universe)
     const franchiseTag = franchiseRow?.short_name || project.universe
@@ -1078,8 +1243,8 @@ export async function addAiProjectToVaultAction(project: {
       type: mediaType,
       title: project.title,
       release_year: project.year,
-      runtime_minutes: project.runtime || 120,
-      status: "want_to_watch",
+      runtime_minutes: mediaType === "book" ? null : project.runtime || 120,
+      status: mediaType === "book" ? "want_to_read" : "want_to_watch",
       synopsis: `${project.era} — ${project.type} (${project.releaseDate})`,
       tags: [franchiseTag, project.era, "Upcoming"],
       ingestion_source: "api_enrichment",
@@ -1090,6 +1255,7 @@ export async function addAiProjectToVaultAction(project: {
 
     revalidatePath("/movies")
     revalidatePath("/series")
+    revalidatePath("/books")
     revalidatePath("/franchises")
     revalidatePath("/")
 
@@ -1310,9 +1476,9 @@ Generate a comprehensive, accurate, chronological viewing checklist for the fran
 ${params.notes ? `User preferences/scope: ${params.notes}` : ""}
 
 Requirements:
-1. Cover all major films, TV series/seasons, and key animated installments in release/viewing order.
+1. Cover all major films, TV series/seasons, books/novels (if relevant to the franchise or requested in scope), and key animated installments in release/viewing order.
 2. Group titles into distinct major eras or phases (e.g., "Original Trilogy (1977–1983)", "Prequel Era (1999–2005)", "Sequel Trilogy & Mandoverse (2015–Present)").
-3. For TV series with multiple seasons, represent each season as a milestone with type "Season 1", "Season 2", etc.
+3. For TV series with multiple seasons, represent each season as a milestone with type "Season 1", "Season 2", etc. For books/novels/comics, use type "Book", "Novel", or "Graphic Novel".
 4. Provide a valid releaseDate string for each title (e.g., "May 25, 1977" or "Sept 2019 – Nov 2019").
 5. Return clean JSON matching this schema:
 {
@@ -1692,6 +1858,179 @@ export async function deleteFranchiseItemAction(params: {
     return {
       success: false,
       message: err.message || "Failed to remove title.",
+    }
+  }
+}
+
+export interface DiscoveredFranchiseTitle {
+  title: string
+  releaseDate: string
+  year: number
+  type: string
+  era: string
+  runtime: number
+}
+
+/**
+ * Searches for missing titles (books, films, or series) in an existing franchise using Gemini AI
+ * so the user can review and pick which ones to add to their checklist.
+ */
+export async function discoverFranchiseTitlesAction(params: {
+  universe: string
+  franchiseName: string
+  focus: "books" | "screen" | "all"
+  query?: string
+  existingTitles: string[]
+}): Promise<{
+  success: boolean
+  items: DiscoveredFranchiseTitle[]
+  error?: string
+}> {
+  const apiKey = process.env.GOOGLE_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY
+  if (!apiKey) {
+    return { success: false, items: [], error: "Gemini API key is not configured." }
+  }
+
+  const focusInstruction =
+    params.focus === "books"
+      ? 'Focus ONLY on books, novels, novellas, comic volumes, or graphic novels in this franchise. Use type "Book", "Novel", or "Graphic Novel". Set runtime to 0.'
+      : params.focus === "screen"
+        ? 'Focus ONLY on films, TV series seasons ("Season 1", "Season 2"), and specials in this franchise.'
+        : 'Include any notable missing films, TV series seasons, or books/novels in this franchise.'
+
+  const existingNorms = new Set(params.existingTitles.map((t) => normalizeTitle(t)))
+
+  const prompt = `You are a franchise archivist curating "${params.franchiseName}".
+${focusInstruction}
+${params.query?.trim() ? `User's specific request: ${params.query.trim()}` : ""}
+
+Existing titles already in the user's checklist (DO NOT repeat these):
+${params.existingTitles.slice(0, 100).join(", ") || "None"}
+
+Return up to 25 chronological titles that belong to "${params.franchiseName}" and match the request above, excluding anything already listed.
+Return ONLY a JSON object:
+{
+  "items": [
+    {
+      "title": "Exact title",
+      "releaseDate": "Release date or year (e.g. 'Jul 29, 1954' or '1997')",
+      "year": 1954,
+      "type": "Book" | "Novel" | "Graphic Novel" | "Film" | "Season 1",
+      "era": "Era or sub-series name",
+      "runtime": 0
+    }
+  ]
+}`
+
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey)
+    let res: any = null
+    let lastError: any = null
+
+    for (const modelName of GEMINI_MODELS) {
+      try {
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json" },
+        })
+        res = await model.generateContent(prompt)
+        if (res) break
+      } catch (err: any) {
+        lastError = err
+      }
+    }
+
+    if (!res) throw lastError || new Error("All Gemini models failed.")
+
+    const parsed = JSON.parse(res.response.text())
+    const rawItems: DiscoveredFranchiseTitle[] = Array.isArray(parsed.items) ? parsed.items : []
+    const items = rawItems
+      .filter((it) => it?.title && !existingNorms.has(normalizeTitle(it.title)))
+      .map((it) => ({
+        title: String(it.title).trim(),
+        releaseDate: String(it.releaseDate || it.year || "TBA"),
+        year: Number(it.year) || new Date().getFullYear(),
+        type: String(it.type || (params.focus === "books" ? "Book" : "Film")),
+        era: String(it.era || "Mainline Canon"),
+        runtime: Number(it.runtime) || 0,
+      }))
+
+    return { success: true, items }
+  } catch (err: any) {
+    console.error("[discoverFranchiseTitlesAction] Error:", err)
+    return {
+      success: false,
+      items: [],
+      error: err?.message || "Failed to search for franchise titles.",
+    }
+  }
+}
+
+/**
+ * Appends multiple user-selected titles to an existing franchise checklist in one write.
+ */
+export async function addFranchiseItemsBatchAction(params: {
+  universe: string
+  items: DiscoveredFranchiseTitle[]
+}): Promise<{
+  success: boolean
+  addedCount: number
+  message: string
+}> {
+  try {
+    const supabase = await createClient()
+    const existingRow = await loadFranchiseRow(supabase as any, params.universe)
+    if (!existingRow) {
+      return { success: false, addedCount: 0, message: "Franchise not found." }
+    }
+
+    const currentItems: FranchiseItem[] = Array.isArray(existingRow.items)
+      ? [...(existingRow.items as FranchiseItem[])]
+      : []
+
+    const existingKeys = new Set(
+      currentItems.map((it) => `${resolveFranchiseMediaType(it.type)}:${normalizeTitle(it.title)}`)
+    )
+
+    const stamp = Date.now().toString(36)
+    let addedCount = 0
+
+    params.items.forEach((it, idx) => {
+      const key = `${resolveFranchiseMediaType(it.type)}:${normalizeTitle(it.title)}`
+      if (existingKeys.has(key)) return
+      existingKeys.add(key)
+      addedCount++
+      currentItems.push({
+        id: `${params.universe}-${stamp}-${idx}`,
+        title: it.title,
+        releaseDate: it.releaseDate,
+        year: it.year,
+        type: it.type,
+        era: it.era,
+        runtime: it.runtime,
+        watched: false,
+        isUpcoming: it.year >= 2026,
+      })
+    })
+
+    if (addedCount > 0) {
+      await persistFranchiseItems(supabase as any, params.universe, currentItems)
+    }
+
+    return {
+      success: true,
+      addedCount,
+      message:
+        addedCount > 0
+          ? `Added ${addedCount} ${addedCount === 1 ? "title" : "titles"} to checklist.`
+          : "All selected titles were already in the checklist.",
+    }
+  } catch (err: any) {
+    console.error("[addFranchiseItemsBatchAction] Error:", err)
+    return {
+      success: false,
+      addedCount: 0,
+      message: err?.message || "Failed to add selected titles.",
     }
   }
 }
