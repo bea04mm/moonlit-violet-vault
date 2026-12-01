@@ -31,6 +31,7 @@ import {
 } from "@/lib/actions/franchiseAiActions"
 import { AddFranchiseModal } from "@/components/franchises/AddFranchiseModal"
 import { FranchiseItemEditorModal } from "@/components/franchises/FranchiseItemEditorModal"
+import { DiscoverFranchiseTitlesModal } from "@/components/franchises/DiscoverFranchiseTitlesModal"
 import type { MediaType } from "@/lib/supabase/database.types"
 import { toast } from "sonner"
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth"
@@ -38,6 +39,7 @@ import SearchIcon from "@mui/icons-material/Search"
 import SyncIcon from "@mui/icons-material/Sync"
 import TvIcon from "@mui/icons-material/Tv"
 import MovieIcon from "@mui/icons-material/Movie"
+import MenuBookIcon from "@mui/icons-material/MenuBook"
 import RestartAltIcon from "@mui/icons-material/RestartAlt"
 import CloudUploadIcon from "@mui/icons-material/CloudUpload"
 import OpenInNewIcon from "@mui/icons-material/OpenInNew"
@@ -54,7 +56,7 @@ import EditIcon from "@mui/icons-material/Edit"
 import ArrowBackIcon from "@mui/icons-material/ArrowBack"
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
 import { PageHeader } from "@/components/layout/PageHeader"
-import { splitFranchiseTitle } from "@/lib/utils/franchiseTitle"
+import { splitFranchiseTitle, resolveFranchiseMediaType } from "@/lib/utils/franchiseTitle"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { usePersistedSort } from "@/lib/utils/usePersistedSort"
@@ -163,6 +165,7 @@ export function FranchiseDashboard({
   const [statusFilter, setStatusFilter] = useState<"all" | "watched" | "unwatched" | "upcoming">(
     "all"
   )
+  const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "series" | "book">("all")
   const [selectedEra, setSelectedEra] = useState<string>("all")
   const [isErasOpen, setIsErasOpen] = useState(false)
   const [sortBy, setSortBy] = usePersistedSort(
@@ -172,6 +175,7 @@ export function FranchiseDashboard({
   )
   const [linkingItem, setLinkingItem] = useState<FranchiseVaultItem | null>(null)
   const [isAddTitleOpen, setIsAddTitleOpen] = useState(false)
+  const [isDiscoverOpen, setIsDiscoverOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<FranchiseVaultItem | null>(null)
   const [isEditFranchiseOpen, setIsEditFranchiseOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
@@ -450,7 +454,7 @@ export function FranchiseDashboard({
       [universe]: parsed.map((p) => ({
         ...p,
         inVault: false,
-        vaultType: p.type.toLowerCase().includes("series") ? "series" : "movie",
+        vaultType: resolveFranchiseMediaType(p.type),
       })),
     }))
     toast.success(`Loaded ${parsed.length} titles from custom Markdown checklist!`)
@@ -485,6 +489,8 @@ export function FranchiseDashboard({
       if (statusFilter === "unwatched" && (item.watched || isItemUpcoming)) return false
       if (statusFilter === "upcoming" && !isItemUpcoming) return false
 
+      if (typeFilter !== "all" && item.vaultType !== typeFilter) return false
+
       if (selectedEra !== "all" && item.era !== selectedEra) return false
 
       if (searchQuery.trim()) {
@@ -518,7 +524,7 @@ export function FranchiseDashboard({
     }
 
     return list
-  }, [currentList, statusFilter, selectedEra, searchQuery, sortBy])
+  }, [currentList, statusFilter, typeFilter, selectedEra, searchQuery, sortBy])
 
   // Formatted Markdown Export Text
   const exportMarkdownText = useMemo(() => {
@@ -597,9 +603,9 @@ export function FranchiseDashboard({
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {/* Enrich via TMDB API */}
+            {/* Enrich Metadata (TMDB + Google Books / OpenLibrary) */}
             <VaultTooltip
-              label="Enrich titles with official TMDB posters, cast, runtimes, and episodes"
+              label="Enrich films & series via TMDB and books via Google Books / OpenLibrary"
               enabled={!isPending}
               placement="bottom"
             >
@@ -612,7 +618,7 @@ export function FranchiseDashboard({
                   sx={{ fontSize: 15 }}
                   className={isPending ? "text-primary animate-spin" : "text-primary/75"}
                 />
-                <span>{isPending ? "Enriching..." : "Enrich via TMDB"}</span>
+                <span>{isPending ? "Enriching..." : "Enrich Metadata"}</span>
               </button>
             </VaultTooltip>
 
@@ -669,7 +675,9 @@ export function FranchiseDashboard({
               {stats.percent}%
             </span>
             <span className="font-handwriting text-accent text-xl leading-none select-none">
-              watched so far
+              {currentList.some((i) => i.vaultType === "book")
+                ? "completed so far"
+                : "watched so far"}
             </span>
             <span className="text-muted text-xs">
               ({stats.watchedCount} of {stats.total}
@@ -721,19 +729,26 @@ export function FranchiseDashboard({
 
           <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
             <div className="bg-background border-border flex items-center rounded-xl border p-1 text-xs font-semibold">
-              {(["all", "watched", "unwatched", "upcoming"] as const).map((status) => {
-                const isActive = statusFilter === status
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "watched", label: "Done" },
+                  { id: "unwatched", label: "Not Done" },
+                  { id: "upcoming", label: "Upcoming" },
+                ] as const
+              ).map((status) => {
+                const isActive = statusFilter === status.id
                 return (
                   <button
-                    key={status}
-                    onClick={() => setStatusFilter(status)}
-                    className={`rounded-lg px-2.5 py-1 text-xs capitalize transition-all ${
+                    key={status.id}
+                    onClick={() => setStatusFilter(status.id)}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs transition-all ${
                       isActive
                         ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
                         : "text-muted hover:text-foreground border border-transparent"
                     }`}
                   >
-                    {status}
+                    {status.label}
                   </button>
                 )
               })}
@@ -794,6 +809,34 @@ export function FranchiseDashboard({
               </button>
             </div>
 
+            {/* Type Filter */}
+            <div className="bg-background border-border flex items-center rounded-xl border p-1 text-xs font-semibold">
+              {(
+                [
+                  { id: "all", label: "All Types" },
+                  { id: "movie", label: "Films" },
+                  { id: "series", label: "Series" },
+                  { id: "book", label: "Books" },
+                ] as const
+              ).map((t) => {
+                const isActive = typeFilter === t.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTypeFilter(t.id)}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs transition-all ${
+                      isActive
+                        ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                        : "text-muted hover:text-foreground border border-transparent"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                )
+              })}
+            </div>
+
             {/* Era Filter Toggle Button */}
             <button
               type="button"
@@ -823,20 +866,33 @@ export function FranchiseDashboard({
             </button>
           </div>
 
-          {/* + Add Title Button */}
-          <VaultTooltip label="Add a new film, series season, or milestone to this checklist">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingItem(null)
-                setIsAddTitleOpen(true)
-              }}
-              className="bg-primary hover:bg-primary/90 text-primary-fg ml-auto flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all active:scale-95 sm:ml-0"
-            >
-              <AddIcon sx={{ fontSize: 15 }} />
-              <span>Add Title</span>
-            </button>
-          </VaultTooltip>
+          {/* Find & Add Title Buttons */}
+          <div className="ml-auto flex items-center gap-2 sm:ml-0">
+            <VaultTooltip label="Search for missing books, films, or series to add">
+              <button
+                type="button"
+                onClick={() => setIsDiscoverOpen(true)}
+                className="border-border bg-background hover:border-primary/40 hover:text-primary text-foreground flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all active:scale-95"
+              >
+                <SearchIcon sx={{ fontSize: 15 }} className="text-primary" />
+                <span>Find Titles</span>
+              </button>
+            </VaultTooltip>
+
+            <VaultTooltip label="Add a new film, series season, book, or milestone to this checklist">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingItem(null)
+                  setIsAddTitleOpen(true)
+                }}
+                className="bg-primary hover:bg-primary/90 text-primary-fg flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-2xs transition-all active:scale-95"
+              >
+                <AddIcon sx={{ fontSize: 15 }} />
+                <span>Add Title</span>
+              </button>
+            </VaultTooltip>
+          </div>
         </div>
 
         {/* Era Filter Drawer (revealed only when toggled open) */}
@@ -889,16 +945,15 @@ export function FranchiseDashboard({
       <section className="border-border bg-surface overflow-hidden rounded-2xl border shadow-2xs">
         {/* Table Header Bar */}
         <div className="border-border bg-background/70 text-muted flex items-center justify-between border-b px-4 py-3 text-xs font-medium sm:px-5">
-          <div className="flex items-center gap-3">
-            <span className="w-6 text-center">#</span>
+          <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-3">
+            <span className="w-6 shrink-0 text-center">#</span>
             <span>Title & Details</span>
           </div>
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            <span className="hidden sm:inline">TMDB Match</span>
-            <span className="hidden md:inline">Vault Location</span>
-            <span className="hidden sm:inline">Runtime</span>
-            <span>Watched</span>
-            <span>Actions</span>
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+            <span className="w-14 text-center sm:w-28">Match</span>
+            <span className="hidden sm:block sm:w-16 sm:text-right">Length</span>
+            <span className="w-10 text-center">Done</span>
+            <span className="w-14 text-right">Actions</span>
           </div>
         </div>
 
@@ -907,9 +962,11 @@ export function FranchiseDashboard({
           {filteredItems.map((item, idx) => {
             const isUpcoming = item.isUpcoming || item.year >= 2026
             const isSeries = item.vaultType === "series"
+            const isBook = item.vaultType === "book"
+            const vaultSection = isSeries ? "Series" : isBook ? "Books" : "Movies"
             const vaultHref =
               item.inVault && item.vaultId
-                ? `/${isSeries ? "series" : "movies"}/${item.vaultId}`
+                ? `/${isSeries ? "series" : isBook ? "books" : "movies"}/${item.vaultId}`
                 : null
 
             return (
@@ -935,7 +992,7 @@ export function FranchiseDashboard({
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {vaultHref ? (
-                        <VaultTooltip label={`View in Vault (${isSeries ? "Series" : "Movies"})`}>
+                        <VaultTooltip label={`View in Vault (${vaultSection})`}>
                           <Link
                             href={vaultHref}
                             className={`hover:text-primary flex items-center gap-1.5 text-xs tracking-tight transition-colors sm:text-sm ${
@@ -985,6 +1042,8 @@ export function FranchiseDashboard({
                       <span className="flex items-center gap-1">
                         {isSeries ? (
                           <TvIcon sx={{ fontSize: 13 }} className="text-primary/70" />
+                        ) : isBook ? (
+                          <MenuBookIcon sx={{ fontSize: 13 }} className="text-primary/70" />
                         ) : (
                           <MovieIcon sx={{ fontSize: 13 }} className="text-primary/70" />
                         )}
@@ -994,78 +1053,93 @@ export function FranchiseDashboard({
                   </div>
                 </div>
 
-                {/* Right: TMDB Matcher, Vault Badge, Runtime & Interactive Checkbox */}
-                <div className="flex shrink-0 items-center gap-2.5 sm:gap-5">
-                  {/* TMDB Linker Button */}
-                  <VaultTooltip
-                    label={
-                      item.tmdbId
-                        ? `Connected to TMDB #${item.tmdbId} (Click to re-match or disconnect)`
-                        : "Click to connect to TMDB"
-                    }
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setLinkingItem(item)}
-                      className={`flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-all ${
-                        item.tmdbId
-                          ? "border-border bg-background text-muted hover:border-primary/50 hover:text-foreground"
-                          : "border-border bg-background text-muted hover:border-primary/40 hover:text-primary"
-                      }`}
-                    >
-                      <LinkIcon sx={{ fontSize: 13 }} />
-                      <span className="hidden sm:inline">
-                        {item.tmdbId ? `#${item.tmdbId}` : "Connect TMDB"}
-                      </span>
-                      <span className="sm:hidden">{item.tmdbId ? "TMDB" : "Link"}</span>
-                    </button>
-                  </VaultTooltip>
-
-                  {/* Vault Tab Link Badge */}
-                  <div className="hidden md:block">
-                    {vaultHref ? (
-                      <Link
-                        href={vaultHref}
-                        className="bg-primary/10 text-primary border-primary/25 hover:bg-primary/20 flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors"
-                      >
-                        <span>{isSeries ? "In Series" : "In Movies"}</span>
-                      </Link>
-                    ) : (
-                      <span className="text-muted/60 font-mono text-[10px]">Pending Sync</span>
-                    )}
+                {/* Right: Source Matcher, Length & Interactive Checkbox */}
+                <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+                  {/* Source Linker Button (TMDB for Movies/Series, Google Books for Books) */}
+                  <div className="flex w-14 justify-center sm:w-28">
+                    {(() => {
+                      const hasMatch = isBook ? Boolean(item.googleBooksId) : Boolean(item.tmdbId)
+                      const matchLabel = isBook
+                        ? hasMatch
+                          ? "Matched"
+                          : "Connect Book"
+                        : item.tmdbId
+                          ? `#${item.tmdbId}`
+                          : "Connect TMDB"
+                      const tooltip = isBook
+                        ? hasMatch
+                          ? "Connected to book metadata (Click to re-match or disconnect)"
+                          : "Click to connect book metadata"
+                        : item.tmdbId
+                          ? `Connected to TMDB #${item.tmdbId} (Click to re-match or disconnect)`
+                          : "Click to connect to TMDB"
+                      return (
+                        <VaultTooltip label={tooltip}>
+                          <button
+                            type="button"
+                            onClick={() => setLinkingItem(item)}
+                            className={`flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-all ${
+                              hasMatch
+                                ? "border-border bg-background text-muted hover:border-primary/50 hover:text-foreground"
+                                : "border-border bg-background text-muted hover:border-primary/40 hover:text-primary"
+                            }`}
+                          >
+                            <LinkIcon sx={{ fontSize: 13 }} />
+                            <span className="hidden sm:inline">{matchLabel}</span>
+                            <span className="sm:hidden">
+                              {hasMatch ? (isBook ? "Book" : "TMDB") : "Link"}
+                            </span>
+                          </button>
+                        </VaultTooltip>
+                      )
+                    })()}
                   </div>
 
-                  <span className="text-muted hidden font-mono text-xs sm:inline">
-                    {formatRuntime(item.runtime)}
+                  <span className="text-muted hidden font-mono text-xs sm:block sm:w-16 sm:text-right">
+                    {isBook
+                      ? item.totalPages
+                        ? `${item.totalPages} pg`
+                        : "—"
+                      : formatRuntime(item.runtime)}
                   </span>
 
-                  <VaultTooltip
-                    label={
-                      item.watched
-                        ? "Mark as unwatched (updates Vault database)"
-                        : "Mark as watched (updates Vault database)"
-                    }
-                    placement="left"
-                  >
-                    <button
-                      onClick={() => toggleItemWatched(item)}
-                      className="border-border hover:border-primary flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border-2 transition-all active:scale-90"
-                      style={{
-                        backgroundColor: item.watched ? "var(--color-primary)" : "transparent",
-                        borderColor: item.watched ? "var(--color-primary)" : "var(--color-border)",
-                      }}
-                      aria-label={
-                        item.watched
-                          ? "Mark as unwatched (updates Vault database)"
-                          : "Mark as watched (updates Vault database)"
+                  <div className="flex w-10 justify-center">
+                    <VaultTooltip
+                      label={
+                        isBook
+                          ? item.watched
+                            ? "Mark as unread (updates Vault database)"
+                            : "Mark as read (updates Vault database)"
+                          : item.watched
+                            ? "Mark as unwatched (updates Vault database)"
+                            : "Mark as watched (updates Vault database)"
                       }
+                      placement="left"
                     >
-                      {item.watched && <CheckIcon sx={{ fontSize: 15 }} className="text-white" />}
-                    </button>
-                  </VaultTooltip>
+                      <button
+                        onClick={() => toggleItemWatched(item)}
+                        className="border-border hover:border-primary flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border-2 transition-all active:scale-90"
+                        style={{
+                          backgroundColor: item.watched ? "var(--color-primary)" : "transparent",
+                          borderColor: item.watched ? "var(--color-primary)" : "var(--color-border)",
+                        }}
+                        aria-label={
+                          isBook
+                            ? item.watched
+                              ? "Mark as unread (updates Vault database)"
+                              : "Mark as read (updates Vault database)"
+                            : item.watched
+                              ? "Mark as unwatched (updates Vault database)"
+                              : "Mark as watched (updates Vault database)"
+                        }
+                      >
+                        {item.watched && <CheckIcon sx={{ fontSize: 15 }} className="text-white" />}
+                      </button>
+                    </VaultTooltip>
+                  </div>
 
                   {/* Row Actions: Edit & Delete */}
-                  <div className="border-border/60 flex items-center gap-0.5 pl-1 sm:border-l">
+                  <div className="border-border/60 flex w-14 items-center justify-end gap-0.5 pl-1 sm:border-l">
                     <VaultTooltip label={`Edit "${item.title}" details`}>
                       <button
                         type="button"
@@ -1330,6 +1404,23 @@ export function FranchiseDashboard({
         />
       )}
 
+      {/* Discover & Pick Missing Titles Modal */}
+      {isDiscoverOpen && (
+        <DiscoverFranchiseTitlesModal
+          isOpen
+          universe={universe}
+          franchiseName={currentFranchise.name}
+          existingTitles={currentList.map((i) => i.title)}
+          accentColor={brandColor}
+          onClose={() => setIsDiscoverOpen(false)}
+          onAdded={async () => {
+            const refreshed = await getFranchiseItemsWithVault(universe)
+            setItems((prev) => ({ ...prev, [universe]: refreshed.items }))
+            setInVaultCounts((prev) => ({ ...prev, [universe]: refreshed.inVaultCount }))
+          }}
+        />
+      )}
+
       {/* Add / Edit Individual Title Modal */}
       <FranchiseItemEditorModal
         isOpen={isAddTitleOpen || Boolean(editingItem)}
@@ -1423,7 +1514,8 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
         franchiseTitle: item.title,
         franchiseEra: item.era,
         mediaType,
-        tmdbId: selected.id,
+        tmdbId: mediaType === "book" ? undefined : Number(selected.id),
+        bookId: mediaType === "book" ? String(selected.id) : undefined,
         seasonNumber,
         vaultId: item.vaultId,
       })
@@ -1433,16 +1525,18 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
         onSuccess({
           inVault: true,
           vaultId: res.vaultId,
-          tmdbId: selected.id,
+          tmdbId: mediaType === "book" ? null : Number(selected.id),
+          googleBooksId: mediaType === "book" ? String(selected.id) : null,
           coverUrl: res.coverUrl,
           runtime: res.runtime || item.runtime,
+          totalPages: res.totalPages ?? item.totalPages,
         })
         onClose()
       } else {
         toast.error(res.message)
       }
     } catch (err: any) {
-      toast.error(err.message || "Failed to connect TMDB item")
+      toast.error(err.message || "Failed to connect item")
     } finally {
       setIsConnecting(false)
     }
@@ -1455,7 +1549,7 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
       const res = await disconnectFranchiseTmdbAction(item.vaultId)
       if (res.success) {
         toast.success(res.message)
-        onSuccess({ tmdbId: null, coverUrl: null })
+        onSuccess({ tmdbId: null, googleBooksId: null, coverUrl: null })
         onClose()
       } else {
         toast.error(res.message)
@@ -1474,14 +1568,14 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
         <div className="border-border flex items-center justify-between border-b p-4 sm:p-5">
           <div>
             <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
-              Connect to TMDB
+              {mediaType === "book" ? "Connect Book Metadata" : "Connect to TMDB"}
             </h2>
             <p className="text-muted text-xs">
               Match{" "}
               <span className="text-primary font-mono font-semibold">
                 &ldquo;{item.title}&rdquo;
               </span>{" "}
-              ({item.year}) to the correct TMDB entry.
+              ({item.year}) to the correct {mediaType === "book" ? "book" : "TMDB"} entry.
             </p>
           </div>
           <button
@@ -1495,7 +1589,7 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
         {/* Modal Body */}
         <div className="space-y-4 overflow-y-auto p-4 sm:p-5">
           {/* Current Connected Info */}
-          {item.tmdbId ? (
+          {item.tmdbId || item.googleBooksId ? (
             <div className="bg-primary/10 border-primary/25 flex items-center justify-between rounded-xl border p-3 text-xs">
               <div className="flex items-center gap-3">
                 {item.coverUrl && (
@@ -1507,7 +1601,9 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
                 )}
                 <div>
                   <div className="text-foreground font-semibold">Currently Connected</div>
-                  <div className="text-muted font-mono text-[11px]">TMDB ID: #{item.tmdbId}</div>
+                  <div className="text-muted font-mono text-[11px]">
+                    {item.googleBooksId ? `Book ID: ${item.googleBooksId}` : `TMDB ID: #${item.tmdbId}`}
+                  </div>
                 </div>
               </div>
               <button
@@ -1522,7 +1618,7 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
             </div>
           ) : (
             <div className="bg-surface-elevated/60 border-border text-muted rounded-xl border p-3 text-xs">
-              Not currently linked to TMDB. Search below to connect the official title and artwork.
+              Not currently linked. Search below to connect the official title and artwork.
             </div>
           )}
 
@@ -1531,28 +1627,26 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
             <div className="flex flex-wrap items-center gap-2">
               {/* Type Toggle */}
               <div className="bg-background border-border flex items-center rounded-xl border p-1 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setMediaType("movie")}
-                  className={`rounded-lg px-2.5 py-1 transition-all ${
-                    mediaType === "movie"
-                      ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
-                      : "text-muted hover:text-foreground border border-transparent"
-                  }`}
-                >
-                  Movie
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMediaType("series")}
-                  className={`rounded-lg px-2.5 py-1 transition-all ${
-                    mediaType === "series"
-                      ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
-                      : "text-muted hover:text-foreground border border-transparent"
-                  }`}
-                >
-                  TV Series
-                </button>
+                {(
+                  [
+                    { id: "movie", label: "Movie" },
+                    { id: "series", label: "TV Series" },
+                    { id: "book", label: "Book" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMediaType(opt.id)}
+                    className={`rounded-lg px-2.5 py-1 transition-all ${
+                      mediaType === opt.id
+                        ? "bg-primary/15 text-primary border-primary/35 border font-semibold shadow-2xs"
+                        : "text-muted hover:text-foreground border border-transparent"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
 
               {/* Optional Season input if Series */}
