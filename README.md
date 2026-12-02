@@ -21,21 +21,22 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 
 | Feature                            | Description                                                                                           |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 🪐 **Franchise Sagas**             | Chronological viewing checklists for Marvel, DC, and custom sagas with Gemini AI sync & vault linking |
+| 🪐 **Franchise Sagas**             | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery & vault linking |
+| 🌟 **Fresh Picks**                 | 16 daily AI-curated suggestions (movies, series, books, and recipes) with cover art, category tabs, and one-click Vault add                |
 | 🎬 **Movie Tracker**               | Browse, rate, and filter movies with collapsible tag/genre trays, director tracking & TMDB refresh    |
 | 📺 **Series Tracker**              | Track ongoing and completed TV series with episode-level precision, creator credits & auto-syncing    |
 | 📚 **Book Vault**                  | Import from Goodreads CSV with full metadata enrichment & live reading stopwatch                      |
-| 🍳 **Recipe Vault**                | Track recipes, ingredients, and instructions (paste URLs directly!)                                   |
+| 🍳 **Recipe Vault**                | Track recipes, ingredients, and instructions (TheMealDB lookup & manual/URL entry)                    |
 | 📊 **Vault Wrapped**               | Spotify-style animated analytics & presentation of your media consumption                             |
 | 🪄 **In-App Import**               | Upload Goodreads CSVs directly in the browser with real-time progress                                 |
-| 🔍 **Smart Match Fixer**           | Manually fix bad API matches with Google Books + OpenLibrary fallbacks                                |
+| 🔍 **Smart Match Fixer**           | Manually fix bad API matches via TMDB and Google Books + OpenLibrary fallbacks                        |
 | 📸 **Magic AI Scanner**            | Upload media covers or spine photos → multi-model Gemini OCR extracts titles automatically            |
-| ⭐ **Favorites Carousel**          | Highlight your favorite items in a sleek horizontal swipeable carousel                                |
+| ⭐ **Favorites Carousel**          | Highlight your favorite items in a centered horizontal swipeable carousel                             |
 | 📱 **Progressive Web App**         | Install natively on iOS, Android, and Desktop with offline support                                    |
 | 🧭 **Collapsible Sidebar**         | Sticky desktop rail (expandable/collapsible with portal tooltips) and slide-over mobile drawer        |
 | ⚡ **Command Palette**             | Press `Ctrl+K` for global instant search and quick navigation across all galleries                    |
 | 🏷️ **Clean Tag & Genre Filtering** | Collapsible tag bar aggregating both custom tags and official genres without clutter                  |
-| 🤏 **Native Gestures**             | Horizontal list layout with iOS-style swipe actions (Swipe to delete/progress)                        |
+| 🗂️ **Grid & List Views**           | Cookie + localStorage-persisted shelf/list layouts with matching Suspense skeletons                   |
 | 🌙 **Dual Theme Aesthetic**        | Moonlit Violet Dark Craft mode & Warm Paper Craft Light mode with seamless theme toggling             |
 | 🔒 **Private Vault**               | Google OAuth + email whitelist — only you can enter                                                   |
 
@@ -57,8 +58,9 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 ### External APIs & Integrations
 
 - **[TMDB API](https://developer.themoviedb.org/)** — movie & TV series metadata, director/creator credits, high-res posters, and episode airing status
-- **[Google Books API](https://developers.google.com/books)** & **[OpenLibrary](https://openlibrary.org/)** — book metadata, ISBN resolution, and covers
-- **[Google Gemini Vision & Generative Models](https://ai.google.dev/)** (`gemini-3.8-flash` fallback chain) — AI OCR title extraction and generative franchise slate generation
+- **[Google Books API](https://developers.google.com/books)** & **[OpenLibrary](https://openlibrary.org/)** — book metadata, ISBN resolution, and covers (Google Books first, OpenLibrary fallback)
+- **[TheMealDB](https://www.themealdb.com/)** — recipe search, dish photos, ingredients, and instructions
+- **[Google Gemini Vision & Generative Models](https://ai.google.dev/)** (`gemini-3.8-flash` fallback chain) — AI OCR title extraction, daily Fresh Picks, and franchise slate discovery
 - **[Supabase](https://supabase.com/)** — PostgreSQL Database, Authentication, Row Level Security, and `@supabase/ssr`
 
 ---
@@ -191,14 +193,14 @@ moonlit-violet-vault/
 │   │   ├── auth/callback/       # OAuth callback Route Handler
 │   │   └── login/               # Public login page
 │   ├── components/              # UI, Media, Franchises, Layout, and Auth components
-│   │   ├── franchises/          # Checklists, AI generation modals, and index views
-│   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard
+│   │   ├── franchises/          # Checklists, AI discovery/generation modals, and index views
+│   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard, DailySuggestions
 │   │   ├── layout/              # Sidebar, CommandPalette, PageHeader, ThemeToggle, BackToTopButton
-│   │   └── ui/                  # Badge, Skeleton, VaultTooltip
+│   │   └── ui/                  # Badge, Skeleton, VaultTooltip, ConfirmDialog
 │   ├── data/
 │   │   └── franchises/          # Master viewing checklists (MCU, DC) & markdown parsers
 │   ├── lib/
-│   │   ├── actions/             # Server Actions (franchiseAiActions, mediaActions, ocrActions)
+│   │   ├── actions/             # Server Actions (franchiseAiActions, mediaActions, suggestionActions, ocrActions)
 │   │   ├── repositories/        # Database access (mediaRepository.ts)
 │   │   ├── services/            # Business logic (mediaService.ts)
 │   │   ├── supabase/            # Supabase clients & typed database schemas
