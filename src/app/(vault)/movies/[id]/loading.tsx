@@ -1,1 +1,5 @@
-export { MediaDetailSkeleton as default } from "@/components/ui/Skeleton"
+import { MediaDetailSkeleton } from "@/components/ui/Skeleton"
+
+export default function MovieDetailLoading() {
+  return <MediaDetailSkeleton showProgressStrip={false} showRuntimeBadge />
+}

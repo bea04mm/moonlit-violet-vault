@@ -19,6 +19,7 @@ import { MediaCard } from "@/components/media/MediaCard"
 import { MediaCardSkeleton, Skeleton } from "@/components/ui/Skeleton"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { FavoritesCarousel } from "@/components/media/FavoritesCarousel"
+import { DailySuggestions } from "@/components/media/DailySuggestions"
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
 
 export const metadata: Metadata = {
@@ -52,7 +53,7 @@ function DashboardSkeleton() {
             <Skeleton className="h-5 w-32" />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {[...Array(3)].map((_, index) => (
+            {[...Array(6)].map((_, index) => (
               <div
                 key={index}
                 className="border-border bg-surface flex items-center gap-3.5 rounded-xl border p-3"
@@ -68,15 +69,47 @@ function DashboardSkeleton() {
           </div>
         </section>
 
+        <section aria-label="Loading fresh picks">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2.5">
+              <Skeleton className="h-6 w-28" />
+              <Skeleton className="h-5 w-28" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-8 w-64 rounded-xl" />
+              <Skeleton className="h-8 w-24 rounded-xl" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[...Array(16)].map((_, index) => (
+              <div
+                key={index}
+                className="border-border bg-surface flex flex-col justify-between gap-3 rounded-xl border p-3"
+              >
+                <div className="flex items-start gap-3.5">
+                  <Skeleton className="h-24 w-16 shrink-0 rounded-lg" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-16" />
+                    <Skeleton className="h-4 w-4/5" />
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-3/4" />
+                  </div>
+                </div>
+                <Skeleton className="h-7 w-full rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section aria-label="Loading favorites">
           <div className="mb-3.5 flex items-baseline gap-2.5">
             <Skeleton className="h-6 w-24" />
             <Skeleton className="h-5 w-28" />
           </div>
           <div className="overflow-hidden">
-            <div className="flex pt-1 pb-2">
-              {[...Array(5)].map((_, index) => (
-                <div key={index} className="mr-4 w-[42vw] shrink-0 sm:w-40 md:w-44">
+            <div className="flex justify-center gap-4 pt-1 pb-2">
+              {[...Array(7)].map((_, index) => (
+                <div key={index} className="w-[42vw] shrink-0 sm:w-40 md:w-44">
                   <MediaCardSkeleton />
                 </div>
               ))}
@@ -104,13 +137,18 @@ function DashboardSkeleton() {
  * Async content component that loads active queue, favorites, recent items, and totals.
  */
 async function DashboardContent() {
-  const [stats, watchingItems, readingItems, favoriteItems, recentItems] = await Promise.all([
-    getVaultStats(),
-    getMediaList({ status: "watching", sortBy: "date_added", sortOrder: "desc" }),
-    getMediaList({ status: "reading", sortBy: "date_added", sortOrder: "desc" }),
-    getFavorites(),
-    getRecentlyAdded(5),
-  ])
+  const [stats, watchingItems, readingItems, favoriteItems, recentItems, allItems] =
+    await Promise.all([
+      getVaultStats(),
+      getMediaList({ status: "watching", sortBy: "date_added", sortOrder: "desc" }),
+      getMediaList({ status: "reading", sortBy: "date_added", sortOrder: "desc" }),
+      getFavorites(),
+      getRecentlyAdded(5),
+      getMediaList({}),
+    ])
+
+  const existingTitles = allItems.map((i) => i.title)
+  const tasteHints = favoriteItems.flatMap((i) => i.genres ?? []).slice(0, 10)
 
   const inProgressItems = [...watchingItems, ...readingItems]
     .sort((a, b) => new Date(b.date_added).getTime() - new Date(a.date_added).getTime())
@@ -140,6 +178,9 @@ async function DashboardContent() {
             </div>
           )}
         </section>
+
+        {/* Daily AI Suggestions */}
+        <DailySuggestions existingTitles={existingTitles} tasteHints={tasteHints} />
 
         {/* Favorites */}
         <section aria-labelledby="favorites-heading">

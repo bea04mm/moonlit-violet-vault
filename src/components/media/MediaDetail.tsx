@@ -269,6 +269,13 @@ export function MediaDetail({ item }: MediaDetailProps) {
                     {item.release_year}
                   </span>
                 )}
+                {item.type === "movie" && item.runtime_minutes ? (
+                  <span className="border-border bg-surface-elevated text-muted rounded-md border px-2.5 py-0.5 font-mono text-xs font-medium">
+                    {item.runtime_minutes >= 60
+                      ? `${Math.floor(item.runtime_minutes / 60)}h ${item.runtime_minutes % 60}m`
+                      : `${item.runtime_minutes}m`}
+                  </span>
+                ) : null}
                 {(item.author ?? item.director) &&
                   (() => {
                     const creatorText = item.author ?? item.director ?? ""
@@ -340,8 +347,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
 
             {/* Unified Progress Strip */}
             {((item.type === "book" && (item.pages_read > 0 || item.reading_time_minutes > 0)) ||
-              item.type === "series" ||
-              (item.type === "movie" && item.runtime_minutes)) && (
+              item.type === "series") && (
               <div className="border-border bg-surface/85 divide-border mt-2 grid grid-cols-2 divide-x divide-y rounded-xl border sm:inline-grid sm:auto-cols-fr sm:grid-flow-col sm:divide-y-0">
                 {item.type === "book" && item.pages_read > 0 && (
                   <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
@@ -388,14 +394,6 @@ export function MediaDetail({ item }: MediaDetailProps) {
                       </div>
                     )}
                   </>
-                )}
-                {item.type === "movie" && item.runtime_minutes && (
-                  <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
-                    <span className="text-muted mb-0.5 text-xs font-medium">Runtime</span>
-                    <span className="text-heading font-mono text-xl font-bold">
-                      {item.runtime_minutes}m
-                    </span>
-                  </div>
                 )}
               </div>
             )}

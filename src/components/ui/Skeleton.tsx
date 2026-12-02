@@ -193,23 +193,32 @@ export function FranchiseDetailSkeleton() {
           <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-3">
             <div className="flex flex-wrap items-center gap-2">
               <Skeleton className="h-8 w-72 rounded-xl" />
+              <Skeleton className="h-8 w-56 rounded-xl" />
               <Skeleton className="h-8 w-24 rounded-xl" />
             </div>
-            <Skeleton className="h-8 w-24 rounded-xl" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-8 w-24 rounded-xl" />
+              <Skeleton className="h-8 w-24 rounded-xl" />
+            </div>
           </div>
         </div>
 
         <div className="bg-surface border-border overflow-hidden rounded-2xl border">
           <div className="border-border bg-background/70 flex items-center justify-between border-b px-4 py-3 sm:px-5">
             <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-4 w-52" />
+            <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+              <Skeleton className="h-4 w-14 sm:w-28" />
+              <Skeleton className="hidden h-4 sm:block sm:w-16" />
+              <Skeleton className="h-4 w-10" />
+              <Skeleton className="h-4 w-14" />
+            </div>
           </div>
           <div className="divide-border divide-y">
             {[...Array(7)].map((_, i) => (
               <div key={i} className="flex items-center justify-between px-4 py-3.5 sm:px-5">
-                <div className="flex items-center gap-3.5">
-                  <Skeleton className="h-3 w-6" />
-                  <Skeleton className="hidden h-11 w-8 rounded-sm sm:block" />
+                <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-3">
+                  <Skeleton className="h-3 w-6 shrink-0" />
+                  <Skeleton className="hidden h-11 w-7.5 shrink-0 rounded-sm sm:block" />
                   <div className="space-y-2">
                     <Skeleton className="h-4 w-48 sm:w-64" />
                     <div className="flex items-center gap-2">
@@ -218,10 +227,18 @@ export function FranchiseDetailSkeleton() {
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 sm:gap-5">
-                  <Skeleton className="h-5 w-16 rounded-md" />
-                  <Skeleton className="hidden h-5 w-16 rounded-md md:block" />
-                  <Skeleton className="h-6 w-6 rounded-lg" />
+                <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+                  <div className="flex w-14 justify-center sm:w-28">
+                    <Skeleton className="h-5 w-14 rounded-md sm:w-20" />
+                  </div>
+                  <Skeleton className="hidden h-4 sm:block sm:w-16" />
+                  <div className="flex w-10 justify-center">
+                    <Skeleton className="h-6 w-6 rounded-lg" />
+                  </div>
+                  <div className="flex w-14 justify-end gap-1">
+                    <Skeleton className="h-6 w-6 rounded-md" />
+                    <Skeleton className="h-6 w-6 rounded-md" />
+                  </div>
                 </div>
               </div>
             ))}
@@ -307,7 +324,13 @@ export function AnalyticsSkeleton() {
 /**
  * Loading skeleton matching MediaDetail across movies, series, books, and recipes.
  */
-export function MediaDetailSkeleton() {
+export function MediaDetailSkeleton({
+  showProgressStrip = true,
+  showRuntimeBadge = false,
+}: {
+  showProgressStrip?: boolean
+  showRuntimeBadge?: boolean
+} = {}) {
   return (
     <ViewTransition exit="vault-skeleton">
       <div
@@ -332,8 +355,9 @@ export function MediaDetailSkeleton() {
           <div className="flex w-full flex-1 flex-col gap-6">
             <div className="space-y-3">
               <Skeleton className="h-10 w-3/4 rounded-xl" />
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <Skeleton className="h-6 w-14 rounded-md" />
+                {showRuntimeBadge && <Skeleton className="h-6 w-16 rounded-md" />}
                 <Skeleton className="h-6 w-40 rounded-md" />
               </div>
             </div>
@@ -344,14 +368,16 @@ export function MediaDetailSkeleton() {
               ))}
             </div>
 
-            <div className="border-border bg-surface divide-border inline-grid grid-flow-col divide-x rounded-xl border">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="flex flex-col items-center gap-1.5 px-5 py-3">
-                  <Skeleton className="h-3 w-14" />
-                  <Skeleton className="h-6 w-10" />
-                </div>
-              ))}
-            </div>
+            {showProgressStrip && (
+              <div className="border-border bg-surface divide-border inline-grid grid-flow-col divide-x rounded-xl border">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="flex flex-col items-center gap-1.5 px-5 py-3">
+                    <Skeleton className="h-3 w-14" />
+                    <Skeleton className="h-6 w-10" />
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="border-border flex gap-6 border-b pb-3">
               <Skeleton className="h-4 w-28" />
