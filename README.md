@@ -24,12 +24,12 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 | 🪐 **Franchise Sagas**             | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery & vault linking |
 | 🌟 **Fresh Picks**                 | 16 daily AI-curated suggestions (movies, series, books, and recipes) with cover art, category tabs, and one-click Vault add                |
 | 🎬 **Movie Tracker**               | Browse, rate, and filter movies with collapsible tag/genre trays, director tracking & TMDB refresh    |
-| 📺 **Series Tracker**              | Track ongoing and completed TV series with episode-level precision, creator credits & auto-syncing    |
+| 📺 **Series Tracker**              | Track ongoing and completed TV series with episode-level precision, average episode runtimes, "Mark Regular Seasons" (excluding Specials), air-date-aware Watching/Waiting transitions & auto-syncing |
 | 📚 **Book Vault**                  | Import from Goodreads CSV with full metadata enrichment & live reading stopwatch                      |
 | 🍳 **Recipe Vault**                | Track recipes, ingredients, and instructions (TheMealDB lookup & manual/URL entry)                    |
 | 📊 **Vault Wrapped**               | Spotify-style animated analytics & presentation of your media consumption                             |
-| 🪄 **In-App Import**               | Upload Goodreads CSVs directly in the browser with real-time progress                                 |
-| 🔍 **Smart Match Fixer**           | Manually fix bad API matches via TMDB and Google Books + OpenLibrary fallbacks                        |
+| 🪄 **In-App Import & Dedupe**      | Import Goodreads CSVs and JustWatch/CSV/JSON watchlists with TMDB preview, `S#E#` episode progress detection & duplicate cleanup |
+| 🔍 **Smart Match Fixer**           | Re-match movies, series, and books via TMDB (including direct TMDB URLs, Movie↔Series switching & "keep both" mode) or Google Books + OpenLibrary |
 | 📸 **Magic AI Scanner**            | Upload media covers or spine photos → multi-model Gemini OCR extracts titles automatically            |
 | ⭐ **Favorites Carousel**          | Highlight your favorite items in a centered horizontal swipeable carousel                             |
 | 📱 **Progressive Web App**         | Install natively on iOS, Android, and Desktop with offline support                                    |
@@ -187,6 +187,7 @@ moonlit-violet-vault/
 │   │   │   ├── series/          # TV series gallery and season progress trackers
 │   │   │   ├── books/           # Bookshelf and reading session stopwatch
 │   │   │   ├── recipes/         # Recipe vault and cooking guides
+│   │   │   ├── import/          # Goodreads CSV, JustWatch/watchlist importer, OCR & duplicate cleanup
 │   │   │   └── analytics/       # Vault Wrapped charts and insights
 │   │   ├── api/
 │   │   │   └── cron/sync-series # Automated background sync for series & movies
@@ -194,19 +195,19 @@ moonlit-violet-vault/
 │   │   └── login/               # Public login page
 │   ├── components/              # UI, Media, Franchises, Layout, and Auth components
 │   │   ├── franchises/          # Checklists, AI discovery/generation modals, and index views
-│   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard, DailySuggestions
+│   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard, TmdbMatchFixer, DailySuggestions
 │   │   ├── layout/              # Sidebar, CommandPalette, PageHeader, ThemeToggle, BackToTopButton
 │   │   └── ui/                  # Badge, Skeleton, VaultTooltip, ConfirmDialog
 │   ├── data/
 │   │   └── franchises/          # Master viewing checklists (MCU, DC) & markdown parsers
 │   ├── lib/
-│   │   ├── actions/             # Server Actions (franchiseAiActions, mediaActions, suggestionActions, ocrActions)
+│   │   ├── actions/             # Server Actions (franchiseAiActions, importActions, mediaActions, suggestionActions, ocrActions)
 │   │   ├── repositories/        # Database access (mediaRepository.ts)
 │   │   ├── services/            # Business logic (mediaService.ts)
 │   │   ├── supabase/            # Supabase clients & typed database schemas
 │   │   └── utils/               # formatters.ts
 │   └── proxy.ts                 # Auth + email whitelist enforcement
-├── supabase/migrations/         # SQL schemas (001_initial_schema through 010_create_franchises_table)
+├── supabase/migrations/         # SQL schemas (001_initial_schema through 011_seed_default_franchises)
 └── docs/                        # Generated TypeDoc documentation site
 ```
 
@@ -288,6 +289,10 @@ Database Optimization: creates B-Tree and GIN indexes on frequently queried colu
 ### `010_create_franchises_table.sql`
 
 Custom Franchises & Sagas Schema: creates the `franchises` table for storing user-created cinematic universes and dynamic viewing checklists with RLS policies and auto-updated timestamps.
+
+### `011_seed_default_franchises.sql`
+
+Seeds default franchise checklists into the `franchises` table.
 
 ---
 
