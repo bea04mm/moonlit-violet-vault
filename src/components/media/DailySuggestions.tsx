@@ -6,7 +6,7 @@
  */
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import MovieIcon from "@mui/icons-material/Movie"
 import TvIcon from "@mui/icons-material/Tv"
@@ -67,6 +67,11 @@ export function DailySuggestions({
   const [isLoading, setIsLoading] = useState(true)
   const [addedTitles, setAddedTitles] = useState<Set<string>>(new Set())
   const [addingTitle, setAddingTitle] = useState<string | null>(null)
+
+  const existingSet = useMemo(
+    () => new Set(existingTitles.map((t) => t.toLowerCase().replace(/[^a-z0-9]/g, ""))),
+    [existingTitles]
+  )
 
   const today = new Date().toISOString().slice(0, 10)
 
@@ -133,7 +138,11 @@ export function DailySuggestions({
     }
   }
 
-  const visibleItems = activeType === "all" ? items : items.filter((i) => i.type === activeType)
+  const visibleItems = items.filter((i) => {
+    const norm = i.title.toLowerCase().replace(/[^a-z0-9]/g, "")
+    if (existingSet.has(norm)) return false
+    return activeType === "all" || i.type === activeType
+  })
 
   return (
     <section aria-labelledby="discover-heading">

@@ -13,7 +13,7 @@
  */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
@@ -75,6 +75,7 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
   const [isAdding, setIsAdding] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [vaultItems, setVaultItems] = useState<MediaItem[]>([])
+  const inputRef = useRef<HTMLInputElement>(null)
 
   // Reset state when opened & handle escape key
   useEffect(() => {
@@ -125,7 +126,18 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
     try {
       await addMediaToVault(result)
       toast.success(`${result.title} added to vault!`)
-      onClose()
+      setVaultItems((prev) => [
+        ...prev,
+        {
+          id: result.externalId,
+          type: result.type,
+          title: result.title,
+          ...(result.type === "book"
+            ? { google_books_id: result.externalId }
+            : { tmdb_id: parseInt(result.externalId, 10) }),
+        } as MediaItem,
+      ])
+      inputRef.current?.focus()
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to add to vault.")
     } finally {
@@ -184,7 +196,9 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
           {/* Search Input */}
           <div className="relative mt-3">
             <input
+              ref={inputRef}
               type="text"
+              autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search for a ${type}...`}
@@ -242,11 +256,22 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
 
           <div className="flex flex-col gap-1">
             {visibleResults.map((result) => {
-              const existingItem = vaultItems.find(
-                (item) =>
-                  (result.type === "book" && item.google_books_id === result.externalId) ||
-                  (result.type !== "book" && item.tmdb_id === parseInt(result.externalId))
-              )
+              const normResultTitle = result.title.toLowerCase().replace(/[^a-z0-9]/g, "")
+              const existingItem = vaultItems.find((item) => {
+                if (item.type !== result.type) return false
+                if (result.type === "book") {
+                  if (item.google_books_id) return item.google_books_id === result.externalId
+                } else if (item.tmdb_id) {
+                  return item.tmdb_id === parseInt(result.externalId, 10)
+                }
+                const normItemTitle = item.title.toLowerCase().replace(/[^a-z0-9]/g, "")
+                return (
+                  normItemTitle === normResultTitle &&
+                  (!result.releaseYear ||
+                    !item.release_year ||
+                    item.release_year === result.releaseYear)
+                )
+              })
 
               return (
                 <div

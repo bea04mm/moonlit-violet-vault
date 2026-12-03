@@ -153,6 +153,22 @@ Return ONLY a JSON object with 18 items:
     const parsed = JSON.parse(text)
     const raw: DailySuggestion[] = Array.isArray(parsed.items) ? parsed.items : []
 
+    const repo = await getMediaRepository()
+    const existingAll = await repo.findAll()
+    const existingIds = new Set(
+      existingAll
+        .map((e) =>
+          e.type === "book"
+            ? e.google_books_id
+              ? `book:${e.google_books_id}`
+              : null
+            : e.tmdb_id
+              ? `${e.type}:${e.tmdb_id}`
+              : null
+        )
+        .filter((x): x is string => Boolean(x))
+    )
+
     const seen = new Set<string>()
     const deduped = raw
       .map((it) => ({
@@ -163,7 +179,13 @@ Return ONLY a JSON object with 18 items:
         if (!it.title || !SCREEN_BOOK_TYPES.includes(it.type)) return false
         const norm = normalize(it.title)
         const key = `${it.type}:${norm}`
-        if (excluded.has(norm) || seen.has(key)) return false
+        if (
+          excluded.has(norm) ||
+          seen.has(key) ||
+          existingAll.some((e) => e.type === it.type && normalize(e.title) === norm)
+        ) {
+          return false
+        }
         seen.add(key)
         return true
       })
@@ -180,6 +202,9 @@ Return ONLY a JSON object with 18 items:
           try {
             const matches = await searchExternalMedia(it.title, it.type)
             const first = matches?.[0]
+            if (first?.externalId && existingIds.has(`${it.type}:${first.externalId}`)) {
+              return null
+            }
             return {
               ...it,
               coverUrl: first?.coverUrl || null,
@@ -193,7 +218,15 @@ Return ONLY a JSON object with 18 items:
       recipesPromise,
     ])
 
-    return { success: true, items: [...enrichedMedia, ...recipeItems] }
+    return {
+      success: true,
+      items: [
+        ...enrichedMedia.filter((x): x is NonNullable<typeof x> => x !== null),
+        ...recipeItems.filter(
+          (r) => !existingAll.some((e) => e.type === "recipe" && normalize(e.title) === normalize(r.title))
+        ),
+      ],
+    }
   } catch (err) {
     console.error("[getDailySuggestionsAction] Error:", err)
     return {
@@ -211,13 +244,32 @@ export async function addSuggestedItemToVaultAction(
   suggestion: DailySuggestion
 ): Promise<{ success: boolean; message: string }> {
   try {
+    const repo = await getMediaRepository()
+    const existing = await repo.findByType(suggestion.type)
+    const normTitle = normalize(suggestion.title)
+
     const matches = await searchExternalMedia(suggestion.title, suggestion.type)
-    if (matches?.length > 0) {
-      await addMediaToVault(matches[0])
-      return { success: true, message: `Added "${suggestion.title}" to your vault.` }
+    const first = matches?.[0]
+
+    const isDuplicate = existing.some((e) => {
+      if (first?.externalId) {
+        if (suggestion.type === "book" && e.google_books_id === first.externalId) return true
+        if (suggestion.type !== "book" && e.tmdb_id === parseInt(first.externalId, 10)) return true
+      }
+      return (
+        normalize(e.title) === normTitle &&
+        (!suggestion.year || !e.release_year || e.release_year === suggestion.year)
+      )
+    })
+
+    if (isDuplicate) {
+      return { success: false, message: `"${suggestion.title}" is already in your vault.` }
     }
 
-    const repo = await getMediaRepository()
+    if (first) {
+      await addMediaToVault(first)
+      return { success: true, message: `Added "${suggestion.title}" to your vault.` }
+    }
     const status =
       suggestion.type === "book"
         ? "want_to_read"
