@@ -126,12 +126,29 @@ export async function getMediaRepository(): Promise<MediaRepository> {
    */
   const repo: MediaRepository = {
     async findAll(filters) {
-      const { data, error } = await buildQuery(filters)
-      if (error) {
-        console.warn(`[MediaRepository] findAll: ${error.message || JSON.stringify(error)}`)
-        return []
+      if (filters?.limit !== undefined || filters?.offset !== undefined) {
+        const { data, error } = await buildQuery(filters)
+        if (error) {
+          console.warn(`[MediaRepository] findAll: ${error.message || JSON.stringify(error)}`)
+          return []
+        }
+        return (data as MediaItem[]) ?? []
       }
-      return (data as MediaItem[]) ?? []
+
+      // Fetch in 1,000-row pages so Supabase's default row cap never truncates large vaults
+      const all: MediaItem[] = []
+      const PAGE_SIZE = 1000
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await buildQuery(filters).range(from, from + PAGE_SIZE - 1)
+        if (error) {
+          console.warn(`[MediaRepository] findAll: ${error.message || JSON.stringify(error)}`)
+          break
+        }
+        const rows = (data as MediaItem[]) ?? []
+        all.push(...rows)
+        if (rows.length < PAGE_SIZE) break
+      }
+      return all
     },
 
     async findById(id) {
@@ -199,7 +216,7 @@ export async function getMediaRepository(): Promise<MediaRepository> {
       const { data, error } = await supabase
         .from("media_items")
         // @ts-expect-error Supabase update types can be overly strict with JSONb objects
-        .update(updates)
+        .update({ updated_at: new Date().toISOString(), ...updates })
         .eq("id", id)
         .select()
         .single()
