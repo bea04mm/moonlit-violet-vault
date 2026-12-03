@@ -63,6 +63,53 @@ export function formatSynopsis(text: string | null | undefined): string {
     .trim()
 }
 
+import type { MediaItem } from "@/lib/supabase/database.types"
+
+/**
+ * Returns true if a series has at least one aired regular episode (excluding Specials "0")
+ * that hasn't been marked watched yet.
+ */
+export function hasAiredUnwatchedEpisode(
+  item: Pick<MediaItem, "type" | "season_progress" | "episode_count" | "episodes_seen">
+): boolean {
+  if (item.type !== "series") return false
+  const today = new Date().toISOString().slice(0, 10)
+  if (item.season_progress) {
+    return Object.entries(item.season_progress).some(
+      ([sNum, sData]) =>
+        sNum !== "0" &&
+        sData.episodes &&
+        Object.values(sData.episodes).some(
+          (ep) => !ep.watched && (!ep.air_date || ep.air_date <= today)
+        )
+    )
+  }
+  return Boolean(item.episode_count) && item.episodes_seen < (item.episode_count ?? 0)
+}
+
+/**
+ * Returns the effective last-modified timestamp (ms) for sorting, factoring in
+ * newly aired unwatched episodes so shows with fresh episodes today rise to the top.
+ */
+export function getLastModifiedTime(
+  item: Pick<MediaItem, "type" | "updated_at" | "date_added" | "season_progress">
+): number {
+  let latest = new Date(item.updated_at || item.date_added).getTime()
+  if (item.type === "series" && item.season_progress) {
+    const today = new Date().toISOString().slice(0, 10)
+    for (const [sNum, sData] of Object.entries(item.season_progress)) {
+      if (sNum === "0" || !sData.episodes) continue
+      for (const ep of Object.values(sData.episodes)) {
+        if (!ep.watched && ep.air_date && ep.air_date <= today) {
+          const t = new Date(ep.air_date).getTime()
+          if (t > latest) latest = t
+        }
+      }
+    }
+  }
+  return latest
+}
+
 /**
  * Splits a comma-separated author or director string into trimmed, deduplicated names
  * while preserving trailing suffixes such as "Jr." or "III".

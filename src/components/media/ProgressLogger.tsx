@@ -122,74 +122,38 @@ export function ProgressLogger({
   }
 
   /**
-   * Toggles the watched status of a specific episode and recalculates total season progress and media status.
+   * Commits updated season progress, recalculating total watched episodes and auto-completing
+   * the series once all regular seasons (excluding Specials "0") are watched.
    */
-  const toggleEpisode = (seasonNum: string, epNum: string) => {
-    /**
-     * Current progress data for the selected season.
-     */
-    const sData = seasonProgress[seasonNum]
-    if (!sData || !sData.episodes) return
-
-    /**
-     * Detailed metadata and watched status for the specific episode.
-     */
-    const epData = sData.episodes[epNum]
-    if (!epData) return
-
-    /**
-     * The toggled boolean watched state for the target episode.
-     */
-    const newWatchedState = !epData.watched
-    /**
-     * The updated count of watched episodes in the current season.
-     */
-    const newWatchedCount = sData.watched + (newWatchedState ? 1 : -1)
-
-    /**
-     * The cloned and updated season data object incorporating the episode toggle.
-     */
-    const newSeasonData: SeasonData = {
-      ...sData,
-      watched: newWatchedCount,
-      episodes: {
-        ...sData.episodes,
-        [epNum]: { ...epData, watched: newWatchedState },
-      },
-    }
-
-    /**
-     * The cloned and updated overall season progress object for the series.
-     */
-    const newSeasonProgress = {
-      ...seasonProgress,
-      [seasonNum]: newSeasonData,
-    }
-
+  const commitSeasonProgress = (newSeasonProgress: Record<string, SeasonData>) => {
     setSeasonProgress(newSeasonProgress)
 
-    /**
-     * Recalculated total number of episodes watched across all seasons.
-     */
-    const finalEpisodesSeen = Object.values(newSeasonProgress).reduce(
-      (acc, curr) => acc + curr.watched,
-      0
-    )
-    /**
-     * Recalculated total number of episodes available across all seasons.
-     */
-    const finalEpisodeCount = Object.values(newSeasonProgress).reduce(
-      (acc, curr) => acc + curr.total,
-      0
-    )
+    const today = new Date().toISOString().slice(0, 10)
+    let finalEpisodesSeen = 0
+    let airedSeen = 0
+    let airedTotal = 0
 
-    /**
-     * Calculated new media status, updated to 'watched' if all available episodes are completed.
-     */
-    let newStatus = status
-    if (finalEpisodeCount > 0 && finalEpisodesSeen >= finalEpisodeCount) {
+    for (const [sNum, sData] of Object.entries(newSeasonProgress)) {
+      finalEpisodesSeen += sData.watched
+      if (sNum === "0" || !sData.episodes) continue
+      for (const ep of Object.values(sData.episodes)) {
+        if (!ep.air_date || ep.air_date <= today) {
+          airedTotal++
+          if (ep.watched) airedSeen++
+        }
+      }
+    }
+
+    let newStatus: MediaStatus = status
+    if (airedTotal > 0 && airedSeen >= airedTotal) {
       newStatus = "watched"
-      updateStatus("watched")
+    } else if (finalEpisodesSeen > 0) {
+      newStatus = "watching"
+    } else {
+      newStatus = "want_to_watch"
+    }
+    if (newStatus !== status) {
+      updateStatus(newStatus)
     }
 
     setEpisodesSeen(finalEpisodesSeen)
@@ -197,6 +161,28 @@ export function ProgressLogger({
       season_progress: newSeasonProgress,
       episodes_seen: finalEpisodesSeen,
       status: newStatus,
+    })
+  }
+
+  /**
+   * Toggles the watched status of a specific episode and recalculates total season progress and media status.
+   */
+  const toggleEpisode = (seasonNum: string, epNum: string) => {
+    const sData = seasonProgress[seasonNum]
+    const epData = sData?.episodes?.[epNum]
+    if (!sData || !epData) return
+
+    const newWatchedState = !epData.watched
+    commitSeasonProgress({
+      ...seasonProgress,
+      [seasonNum]: {
+        ...sData,
+        watched: sData.watched + (newWatchedState ? 1 : -1),
+        episodes: {
+          ...sData.episodes,
+          [epNum]: { ...epData, watched: newWatchedState },
+        },
+      },
     })
   }
 
@@ -208,47 +194,38 @@ export function ProgressLogger({
     let watchedCount = 0
 
     Object.entries(sData.episodes).forEach(([epNum, ep]) => {
-      updatedEpisodes[epNum] = {
-        ...ep,
-        watched: markWatched,
-      }
+      updatedEpisodes[epNum] = { ...ep, watched: markWatched }
       if (markWatched) watchedCount++
     })
 
-    const newSeasonData: SeasonData = {
-      ...sData,
-      watched: watchedCount,
-      episodes: updatedEpisodes,
-    }
-
-    const newSeasonProgress = {
+    commitSeasonProgress({
       ...seasonProgress,
-      [seasonNum]: newSeasonData,
-    }
-
-    setSeasonProgress(newSeasonProgress)
-
-    const finalEpisodesSeen = Object.values(newSeasonProgress).reduce(
-      (acc, curr) => acc + curr.watched,
-      0
-    )
-    const finalEpisodeCount = Object.values(newSeasonProgress).reduce(
-      (acc, curr) => acc + curr.total,
-      0
-    )
-
-    let newStatus = status
-    if (finalEpisodeCount > 0 && finalEpisodesSeen >= finalEpisodeCount) {
-      newStatus = "watched"
-      updateStatus("watched")
-    }
-
-    setEpisodesSeen(finalEpisodesSeen)
-    commitUpdate({
-      season_progress: newSeasonProgress,
-      episodes_seen: finalEpisodesSeen,
-      status: newStatus,
+      [seasonNum]: {
+        ...sData,
+        watched: watchedCount,
+        episodes: updatedEpisodes,
+      },
     })
+  }
+
+  const markAllRegularSeasonsWatched = () => {
+    const today = new Date().toISOString().slice(0, 10)
+    const updated: Record<string, SeasonData> = {}
+    for (const [sNum, sData] of Object.entries(seasonProgress)) {
+      if (sNum === "0" || !sData.episodes) {
+        updated[sNum] = sData
+        continue
+      }
+      const episodes: Record<string, EpisodeData> = {}
+      let watched = 0
+      for (const [epNum, ep] of Object.entries(sData.episodes)) {
+        const isAired = !ep.air_date || ep.air_date <= today
+        episodes[epNum] = { ...ep, watched: isAired ? true : ep.watched }
+        if (episodes[epNum].watched) watched++
+      }
+      updated[sNum] = { ...sData, watched, episodes }
+    }
+    commitSeasonProgress(updated)
   }
 
   /**
@@ -575,22 +552,38 @@ export function ProgressLogger({
       {/* Type-Specific: Series */}
       {item.type === "series" && Object.keys(seasonProgress).length > 0 && (
         <div className="border-border space-y-4 border-t pt-4">
-          <div className="border-border mb-2 flex items-center justify-between border-b pb-2">
+          <div className="border-border mb-2 flex items-center justify-between gap-2 border-b pb-2">
             <label className="text-foreground mb-1 block text-xs font-semibold">
               Episode guide
             </label>
-            <span className="text-muted font-mono text-xs">
-              {Object.values(seasonProgress).reduce(
-                (acc, curr) =>
-                  acc + Object.values(curr.episodes || {}).filter((ep) => ep.watched).length,
-                0
-              )}{" "}
-              /{" "}
-              {Object.values(seasonProgress).reduce(
-                (acc, curr) => acc + Object.keys(curr.episodes || {}).length,
-                0
+            <div className="flex items-center gap-2">
+              {Object.entries(seasonProgress).some(
+                ([sNum, sData]) =>
+                  sNum !== "0" &&
+                  sData.episodes &&
+                  Object.values(sData.episodes).some((ep) => !ep.watched)
+              ) && (
+                <button
+                  type="button"
+                  onClick={markAllRegularSeasonsWatched}
+                  className="bg-surface-elevated text-muted hover:text-primary hover:border-primary border-border cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors"
+                >
+                  Mark Regular Seasons
+                </button>
               )}
-            </span>
+              <span className="text-muted font-mono text-xs">
+                {Object.values(seasonProgress).reduce(
+                  (acc, curr) =>
+                    acc + Object.values(curr.episodes || {}).filter((ep) => ep.watched).length,
+                  0
+                )}{" "}
+                /{" "}
+                {Object.values(seasonProgress).reduce(
+                  (acc, curr) => acc + Object.keys(curr.episodes || {}).length,
+                  0
+                )}
+              </span>
+            </div>
           </div>
           <div className="flex flex-col gap-2.5">
             {Object.entries(seasonProgress).map(([seasonNumber, data]) => {

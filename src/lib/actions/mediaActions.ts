@@ -19,7 +19,13 @@
 import { revalidatePath } from "next/cache"
 import { getMediaRepository } from "@/lib/repositories/mediaRepository"
 import { formatSynopsis } from "@/lib/utils/formatters"
-import type { MediaItem, MediaType, SeasonData } from "@/lib/supabase/database.types"
+import type {
+  MediaItem,
+  MediaType,
+  MediaStatus,
+  IngestionSource,
+  SeasonData,
+} from "@/lib/supabase/database.types"
 import type {
   TmdbMovieResponse,
   GoogleBooksItem,
@@ -255,9 +261,12 @@ async function fetchTmdbSeasonProgress(
     .filter((s: TmdbSeason) => s.episode_count > 0)
     .map(async (s: TmdbSeason) => {
       const sNum = s.season_number.toString()
-      const seasonRes = await fetch(
-        `https://api.themoviedb.org/3/tv/${tmdbId}/season/${s.season_number}?api_key=${TMDB_API_KEY}`
-      )
+      const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${s.season_number}?api_key=${TMDB_API_KEY}`
+      let seasonRes = await fetch(url)
+      if (seasonRes.status === 429) {
+        await new Promise((r) => setTimeout(r, 1000))
+        seasonRes = await fetch(url)
+      }
 
       if (seasonRes.ok) {
         const seasonData = await seasonRes.json()
@@ -310,7 +319,105 @@ async function fetchTmdbSeasonProgress(
  * before inserting. New items default to "want_to_watch / want_to_read / want_to_cook".
  * Calls `revalidatePath` to refresh the entire layout after insertion.
  */
-export async function addMediaToVault(result: SearchResult): Promise<void> {
+/**
+ * Searches TMDB across both movies and TV series in a single request.
+ * Used by bulk watchlist importers when media type is auto-detected.
+ */
+export async function searchTmdbMulti(query: string): Promise<SearchResult[]> {
+  if (!query || !TMDB_API_KEY) return []
+
+  const res = await fetch(
+    `https://api.themoviedb.org/3/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&language=en-US&page=1`
+  )
+  if (!res.ok) return []
+
+  const data = await res.json()
+  return (data.results || [])
+    .filter((item: any) => item.media_type === "movie" || item.media_type === "tv")
+    .slice(0, 5)
+    .map((item: any) => {
+      const type: MediaType = item.media_type === "movie" ? "movie" : "series"
+      return {
+        externalId: String(item.id),
+        type,
+        title: type === "movie" ? item.title : item.name,
+        originalTitle: type === "movie" ? item.original_title : item.original_name,
+        coverUrl: item.poster_path
+          ? `https://image.tmdb.org/t/p/w500${item.poster_path}`
+          : undefined,
+        releaseYear: item.release_date
+          ? parseInt(item.release_date.substring(0, 4))
+          : item.first_air_date
+            ? parseInt(item.first_air_date.substring(0, 4))
+            : undefined,
+        synopsis: item.overview || undefined,
+      }
+    })
+}
+
+/**
+ * Marks episodes watched in `seasonProgress` (ignoring Specials `"0"`):
+ * - If `markAllRegular` is true, marks every regular season watched.
+ * - Otherwise, if `nextSeason` & `nextEpisode` are given, marks everything before `S{nextSeason}E{nextEpisode}`.
+ */
+export async function applySeasonProgress(
+  seasonProgress: Record<string, SeasonData> | null,
+  opts: { markAllRegular?: boolean; nextSeason?: number; nextEpisode?: number }
+): Promise<{
+  seasonProgress: Record<string, SeasonData> | null
+  episodesSeen: number
+  allAiredWatched: boolean
+}> {
+  if (!seasonProgress) return { seasonProgress: null, episodesSeen: 0, allAiredWatched: false }
+
+  const today = new Date().toISOString().slice(0, 10)
+  let episodesSeen = 0
+  let airedTotal = 0
+  let airedWatched = 0
+
+  for (const [sNum, sData] of Object.entries(seasonProgress)) {
+    if (sNum === "0" || !sData.episodes) continue
+    const s = parseInt(sNum, 10)
+    let watched = 0
+
+    for (const [epNum, ep] of Object.entries(sData.episodes)) {
+      const e = parseInt(epNum, 10)
+      const isAired = !ep.air_date || ep.air_date <= today
+      const shouldMark =
+        (opts.markAllRegular && isAired) ||
+        (opts.nextSeason !== undefined &&
+          opts.nextEpisode !== undefined &&
+          (s < opts.nextSeason || (s === opts.nextSeason && e < opts.nextEpisode)))
+
+      if (shouldMark) ep.watched = true
+      if (ep.watched) watched++
+      if (isAired) {
+        airedTotal++
+        if (ep.watched) airedWatched++
+      }
+    }
+    sData.watched = watched
+    episodesSeen += watched
+  }
+
+  return {
+    seasonProgress,
+    episodesSeen,
+    allAiredWatched: airedTotal > 0 && airedWatched >= airedTotal,
+  }
+}
+
+export async function addMediaToVault(
+  result: SearchResult,
+  options?: {
+    status?: MediaStatus
+    userRating?: number
+    ingestionSource?: IngestionSource
+    skipRevalidate?: boolean
+    nextSeason?: number
+    nextEpisode?: number
+  }
+): Promise<void> {
   /**
    * The repository instance used to insert the new media item.
    */
@@ -404,6 +511,23 @@ export async function addMediaToVault(result: SearchResult): Promise<void> {
     }
   }
 
+  const { seasonProgress: finalSeasonProgress, episodesSeen, allAiredWatched } =
+    await applySeasonProgress(seasonProgress, {
+      markAllRegular: options?.status === "watched",
+      nextSeason: options?.nextSeason,
+      nextEpisode: options?.nextEpisode,
+    })
+
+  const resolvedStatus: MediaStatus =
+    options?.status === "watching" && allAiredWatched
+      ? "watched"
+      : (options?.status ??
+        (result.type === "book"
+          ? "want_to_read"
+          : result.type === "recipe"
+            ? "want_to_cook"
+            : "want_to_watch"))
+
   /**
    * The new media item object to be inserted into the database.
    */
@@ -421,16 +545,13 @@ export async function addMediaToVault(result: SearchResult): Promise<void> {
     runtime_minutes: runtimeMinutes,
     episode_count: episodeCount,
     season_count: seasonCount,
-    season_progress: seasonProgress,
+    season_progress: finalSeasonProgress,
+    episodes_seen: episodesSeen,
     tmdb_status: tmdbStatus,
     next_episode_air_date: nextEpisodeAirDate,
-    status:
-      result.type === "book"
-        ? "want_to_read"
-        : result.type === "recipe"
-          ? "want_to_cook"
-          : "want_to_watch",
-    ingestion_source: "api_enrichment",
+    status: resolvedStatus,
+    user_rating: options?.userRating ?? null,
+    ingestion_source: options?.ingestionSource ?? "api_enrichment",
     ingredients: (result as any)._ingredients || null,
     instructions: (result as any)._instructions || null,
     // Link external IDs
@@ -444,7 +565,9 @@ export async function addMediaToVault(result: SearchResult): Promise<void> {
   await repo.insert(newItem)
 
   // Revalidate UI so the new item appears instantly
-  revalidatePath("/", "layout")
+  if (!options?.skipRevalidate) {
+    revalidatePath("/", "layout")
+  }
 }
 
 /**
@@ -669,6 +792,12 @@ export async function syncSeriesSeasons(id: string, tmdbId: number): Promise<voi
     newSeasonProgress = await fetchTmdbSeasonProgress(tmdbId, newSeasonProgress, details.seasons)
   }
 
+  const { allAiredWatched } = await applySeasonProgress(newSeasonProgress, {})
+  const nextStatus =
+    currentItem.status === "watched" && !allAiredWatched ? "watching" : currentItem.status
+  const changed =
+    nextStatus !== currentItem.status || newEpisodeCount !== currentItem.episode_count
+
   await repo.update(id, {
     episode_count: newEpisodeCount,
     season_count: newSeasonCount,
@@ -676,7 +805,9 @@ export async function syncSeriesSeasons(id: string, tmdbId: number): Promise<voi
     tmdb_status: tmdbStatus,
     next_episode_air_date: nextEpisodeAirDate,
     runtime_minutes: newRuntimeMinutes,
+    status: nextStatus,
     last_synced_at: new Date().toISOString(),
+    ...(changed ? {} : { updated_at: currentItem.updated_at }),
   })
 
   revalidatePath("/", "layout")
@@ -732,7 +863,11 @@ export async function syncAllSeriesAction(force = false): Promise<{
         continue
       }
 
-      let needsSync = force || !item.last_synced_at
+      let needsSync =
+        force ||
+        !item.last_synced_at ||
+        !item.season_progress ||
+        Object.keys(item.season_progress).length === 0
       if (!needsSync && item.last_synced_at) {
         const lastSync = new Date(item.last_synced_at)
         const diffHours = (now.getTime() - lastSync.getTime()) / (1000 * 60 * 60)
@@ -1162,6 +1297,77 @@ export async function syncMissingDirectorsAction() {
  * @param id - Supabase media item UUID of the movie to refresh.
  * @returns Object with operation status, feedback message, and updated director name.
  */
+/**
+ * Re-matches an existing movie or series item to a different TMDB ID, replacing its
+ * metadata/artwork/seasons while preserving user status, rating, notes, and favorites.
+ */
+export async function rematchTmdbItemAction(
+  id: string,
+  newTmdbId: number,
+  type: "movie" | "series"
+): Promise<void> {
+  if (!TMDB_API_KEY) throw new Error("TMDB_API_KEY is missing from environment variables.")
+
+  const repo = await getMediaRepository()
+  const existing = await repo.findById(id)
+  if (!existing) throw new Error("Item not found.")
+
+  const endpoint = type === "movie" ? `/movie/${newTmdbId}` : `/tv/${newTmdbId}`
+  const res = await fetch(
+    `https://api.themoviedb.org/3${endpoint}?api_key=${TMDB_API_KEY}&append_to_response=credits`
+  )
+  if (!res.ok) throw new Error(`TMDB lookup failed (${res.status})`)
+
+  const details = await res.json()
+  const genres = details.genres ? details.genres.map((g: any) => g.name) : []
+  const coverUrl = details.poster_path ? `https://image.tmdb.org/t/p/w500${details.poster_path}` : null
+  const dateStr = type === "movie" ? details.release_date : details.first_air_date
+  const releaseYear = dateStr ? parseInt(dateStr.substring(0, 4), 10) : null
+
+  const updates: Partial<MediaItem> = {
+    type,
+    tmdb_id: newTmdbId,
+    title: type === "movie" ? details.title : details.name,
+    original_title: type === "movie" ? details.original_title : details.original_name,
+    cover_url: coverUrl,
+    synopsis: details.overview || null,
+    genres,
+    release_year: releaseYear,
+    tmdb_status: details.status || null,
+    last_synced_at: new Date().toISOString(),
+  }
+
+  if (type === "movie") {
+    updates.runtime_minutes = details.runtime || null
+    updates.director = details.credits?.crew?.find((c: any) => c.job === "Director")?.name || null
+    updates.season_progress = null
+    updates.season_count = null
+    updates.episode_count = null
+    updates.episodes_seen = 0
+  } else {
+    updates.episode_count = details.number_of_episodes || null
+    updates.season_count = details.number_of_seasons || null
+    updates.next_episode_air_date = details.next_episode_to_air?.air_date || null
+    updates.runtime_minutes = details.episode_run_time?.[0] || null
+    updates.director =
+      details.created_by?.map((c: any) => c.name).join(", ") ||
+      details.credits?.crew?.find((c: any) => c.job === "Director")?.name ||
+      null
+
+    if (Array.isArray(details.seasons)) {
+      const rawSeasons = await fetchTmdbSeasonProgress(newTmdbId, null, details.seasons)
+      const { seasonProgress, episodesSeen } = await applySeasonProgress(rawSeasons, {
+        markAllRegular: existing.status === "watched",
+      })
+      updates.season_progress = seasonProgress
+      updates.episodes_seen = episodesSeen
+    }
+  }
+
+  await repo.update(id, updates)
+  revalidatePath("/", "layout")
+}
+
 export async function refreshMovieMetadataAction(id: string): Promise<{
   success: boolean
   message: string

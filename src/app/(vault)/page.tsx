@@ -20,6 +20,7 @@ import { MediaCardSkeleton, Skeleton } from "@/components/ui/Skeleton"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { FavoritesCarousel } from "@/components/media/FavoritesCarousel"
 import { DailySuggestions } from "@/components/media/DailySuggestions"
+import { hasAiredUnwatchedEpisode, getLastModifiedTime } from "@/lib/utils/formatters"
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
 
 export const metadata: Metadata = {
@@ -124,7 +125,9 @@ function DashboardSkeleton() {
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
             {[...Array(5)].map((_, index) => (
-              <MediaCardSkeleton key={index} />
+              <div key={index} className={index === 4 ? "hidden xl:block" : ""}>
+                <MediaCardSkeleton />
+              </div>
             ))}
           </div>
         </section>
@@ -150,8 +153,12 @@ async function DashboardContent() {
   const existingTitles = allItems.map((i) => i.title)
   const tasteHints = favoriteItems.flatMap((i) => i.genres ?? []).slice(0, 10)
 
-  const inProgressItems = [...watchingItems, ...readingItems]
-    .sort((a, b) => new Date(b.date_added).getTime() - new Date(a.date_added).getTime())
+  const newlyAiredWatching = allItems.filter(
+    (i) => i.type === "series" && i.status === "watched" && hasAiredUnwatchedEpisode(i)
+  )
+
+  const inProgressItems = [...watchingItems, ...newlyAiredWatching, ...readingItems]
+    .sort((a, b) => getLastModifiedTime(b) - getLastModifiedTime(a))
     .slice(0, 6)
 
   return (
@@ -203,6 +210,7 @@ async function DashboardContent() {
           <MediaGrid
             items={recentItems}
             emptyMessage="Vault is empty. Import from Goodreads or add something!"
+            className="[&>*:nth-child(n+5)]:hidden xl:[&>*:nth-child(n+5)]:block"
           />
         </section>
 

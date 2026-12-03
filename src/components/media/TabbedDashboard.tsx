@@ -5,7 +5,7 @@
  */
 "use client"
 
-import { useState, useMemo, ViewTransition } from "react"
+import { useState, useMemo, useEffect, useRef, ViewTransition } from "react"
 import { useSearchParams, usePathname } from "next/navigation"
 import type { MediaItem, MediaType } from "@/lib/supabase/database.types"
 import { MediaGrid } from "./MediaGrid"
@@ -18,7 +18,11 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
 import GridViewIcon from "@mui/icons-material/GridView"
 import ViewListIcon from "@mui/icons-material/ViewList"
 import { syncAllSeriesAction, syncAllMoviesAction } from "@/lib/actions/mediaActions"
-import { parseCreators } from "@/lib/utils/formatters"
+import {
+  parseCreators,
+  hasAiredUnwatchedEpisode,
+  getLastModifiedTime,
+} from "@/lib/utils/formatters"
 import { usePersistedSort } from "@/lib/utils/usePersistedSort"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
@@ -43,7 +47,7 @@ export interface TabbedDashboardLoadingProps {
   initialViewMode?: ViewMode
 }
 
-const SORT_OPTIONS = ["date_added", "title", "release_year", "user_rating"] as const
+const SORT_OPTIONS = ["date_added", "updated_at", "title", "release_year", "user_rating"] as const
 type SortOption = (typeof SORT_OPTIONS)[number]
 const VIEW_MODES = ["shelf", "list"] as const
 type ViewMode = (typeof VIEW_MODES)[number]
@@ -58,7 +62,13 @@ type TabConfig = {
 
 const TABS_BY_TYPE: Record<MediaType, TabConfig[]> = {
   series: [
-    { id: "watching", label: "Watching", filterFn: (item) => item.status === "watching" },
+    {
+      id: "watching",
+      label: "Watching",
+      filterFn: (item) =>
+        item.status === "watching" ||
+        (item.status === "watched" && hasAiredUnwatchedEpisode(item)),
+    },
     {
       id: "want_to_watch",
       label: "Want to Watch",
@@ -67,12 +77,18 @@ const TABS_BY_TYPE: Record<MediaType, TabConfig[]> = {
     {
       id: "waiting",
       label: "Waiting",
-      filterFn: (item) => item.status === "watched" && item.tmdb_status === "Returning Series",
+      filterFn: (item) =>
+        item.status === "watched" &&
+        item.tmdb_status === "Returning Series" &&
+        !hasAiredUnwatchedEpisode(item),
     },
     {
       id: "ended",
       label: "Ended",
-      filterFn: (item) => item.status === "watched" && item.tmdb_status !== "Returning Series",
+      filterFn: (item) =>
+        item.status === "watched" &&
+        item.tmdb_status !== "Returning Series" &&
+        !hasAiredUnwatchedEpisode(item),
     },
     {
       id: "other",
@@ -312,9 +328,41 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
     window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname)
   }
 
+  const scrollKey = `vault-scroll-${type}:${activeTabId}`
+  const isRestoringScroll = useRef(true)
+
+  useEffect(() => {
+    isRestoringScroll.current = true
+    const saved = sessionStorage.getItem(scrollKey)
+    const targetY = saved ? parseInt(saved, 10) : 0
+    const raf = requestAnimationFrame(() => {
+      if (targetY > 0) {
+        window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior })
+      }
+      isRestoringScroll.current = false
+    })
+
+    let ticking = false
+    const onScroll = () => {
+      if (isRestoringScroll.current || ticking) return
+      ticking = true
+      requestAnimationFrame(() => {
+        sessionStorage.setItem(scrollKey, String(Math.round(window.scrollY)))
+        ticking = false
+      })
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener("scroll", onScroll)
+    }
+  }, [scrollKey])
+
   const handleTabChange = (tabId: string) => {
     setSelectedTags([])
     setFilterQuery("")
+    sessionStorage.removeItem(`vault-scroll-${type}:${tabId}`)
     syncUrl(tabId, selectedCreators)
     window.scrollTo({ top: 0, behavior: "auto" })
   }
@@ -409,6 +457,9 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
     }
 
     return [...result].sort((a, b) => {
+      if (sortBy === "updated_at") {
+        return getLastModifiedTime(b) - getLastModifiedTime(a)
+      }
       if (sortBy === "title") return a.title.localeCompare(b.title)
       if (sortBy === "release_year") return (b.release_year || 0) - (a.release_year || 0)
       if (sortBy === "user_rating") return (b.user_rating || 0) - (a.user_rating || 0)
@@ -631,6 +682,7 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
             }}
           >
             <MenuItem value="date_added">Recently Added</MenuItem>
+            <MenuItem value="updated_at">Last Modified</MenuItem>
             <MenuItem value="title">Title (A-Z)</MenuItem>
             <MenuItem value="release_year">Release Year (Newest)</MenuItem>
             <MenuItem value="user_rating">Rating (Highest)</MenuItem>
