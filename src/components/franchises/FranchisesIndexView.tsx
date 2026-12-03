@@ -416,11 +416,8 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
                   {/* Progress Bar */}
                   <div className="bg-surface-elevated border-border/40 h-1.5 w-full overflow-hidden rounded-full border">
                     <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${watchedPct}%`,
-                        backgroundColor: f.accentColor,
-                      }}
+                      className="bg-primary h-full rounded-full transition-all duration-500"
+                      style={{ width: `${watchedPct}%` }}
                     />
                   </div>
 

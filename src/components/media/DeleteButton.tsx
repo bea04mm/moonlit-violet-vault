@@ -49,7 +49,11 @@ export function DeleteButton({ id, type }: DeleteButtonProps) {
     try {
       await deleteMediaFromVault(id)
       toast.success("Item deleted from vault.")
-      router.push("/")
+      if (window.history.length > 1) {
+        router.back()
+      } else {
+        router.push("/")
+      }
     } catch (error) {
       console.error(error)
       toast.error("Failed to delete item.")

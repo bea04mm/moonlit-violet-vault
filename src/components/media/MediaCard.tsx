@@ -12,13 +12,19 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { MediaItem } from "@/lib/supabase/database.types"
 import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS } from "@/lib/constants"
-import { formatRating, getCoverPlaceholder, getOptimizedCoverUrl } from "@/lib/utils/formatters"
+import {
+  formatRating,
+  getCoverPlaceholder,
+  getOptimizedCoverUrl,
+  hasAiredUnwatchedEpisode,
+} from "@/lib/utils/formatters"
 import { useState } from "react"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import StarIcon from "@mui/icons-material/Star"
 import CheckIcon from "@mui/icons-material/Check"
+import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder"
 import AddIcon from "@mui/icons-material/Add"
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined"
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
@@ -39,7 +45,11 @@ function getNextEpisodeInfo(item: MediaItem) {
   let seasonLeft = 0
   let currentEpTitle = ""
 
-  if (item.type === "series" && item.status === "watching" && item.season_progress) {
+  if (
+    item.type === "series" &&
+    (item.status === "watching" || item.status === "watched") &&
+    item.season_progress
+  ) {
     const sortedSeasons = Object.keys(item.season_progress)
       .filter((s) => s !== "0")
       .sort((a, b) => parseInt(a) - parseInt(b))
@@ -65,6 +75,22 @@ function getMetaSummary(item: MediaItem): string {
 
   if (item.type === "movie" && item.runtime_minutes) {
     parts.push(`${Math.floor(item.runtime_minutes / 60)}h ${item.runtime_minutes % 60}m`)
+  } else if (item.type === "series") {
+    const epRuntimes = item.season_progress
+      ? Object.values(item.season_progress).flatMap((s) =>
+          Object.values(s.episodes || {})
+            .map((e) => e.runtime_minutes)
+            .filter((m): m is number => Boolean(m && m > 0))
+        )
+      : []
+    const avgEp = epRuntimes.length
+      ? Math.round(epRuntimes.reduce((a, b) => a + b, 0) / epRuntimes.length)
+      : item.runtime_minutes
+    if (avgEp) {
+      parts.push(
+        avgEp >= 60 ? `${Math.floor(avgEp / 60)}h ${avgEp % 60}m/ep` : `${avgEp}m/ep`
+      )
+    }
   } else if (item.type === "book" && item.total_pages) {
     parts.push(
       item.status === "want_to_read"
@@ -78,8 +104,6 @@ function getMetaSummary(item: MediaItem): string {
     if (Array.isArray(item.instructions) && item.instructions.length > 0) {
       parts.push(`${item.instructions.length} steps`)
     }
-  } else if (item.author ?? item.director) {
-    parts.push(item.author ?? item.director ?? "")
   }
 
   return parts.join(" · ")
@@ -106,13 +130,14 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
   const coverSrc = getOptimizedCoverUrl(item.cover_url) ?? getCoverPlaceholder(item.title)
 
   const hasNewEpisodes =
+    item.type === "series" && item.status === "watched" && hasAiredUnwatchedEpisode(item)
+  const isWatchingSeries =
+    item.type === "series" && (item.status === "watching" || hasNewEpisodes)
+  const isWaitingSeries =
     item.type === "series" &&
     item.status === "watched" &&
-    Boolean(item.episode_count) &&
-    item.episodes_seen < (item.episode_count ?? 0)
-  const isWatchingSeries = item.type === "series" && item.status === "watching"
-  const isWaitingSeries =
-    item.type === "series" && item.status === "watched" && item.tmdb_status === "Returning Series"
+    item.tmdb_status === "Returning Series" &&
+    !hasNewEpisodes
   const hasRating = item.user_rating !== null && item.user_rating !== undefined
 
   const { currentS, currentE, seasonLeft, currentEpTitle } = getNextEpisodeInfo(item)
@@ -148,6 +173,24 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Unknown error"
       toast.error("Failed to update progress: " + msg)
+    } finally {
+      setIsUpdating(false)
+    }
+  }
+
+  const handleQuickToggleMovieStatus = async (e: React.SyntheticEvent | Event) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (isUpdating) return
+    const nextStatus = item.status === "watched" ? "want_to_watch" : "watched"
+    setIsUpdating(true)
+    try {
+      await updateMediaProgress(item.id, { status: nextStatus })
+      toast.success(
+        nextStatus === "watched" ? "Moved to Watched" : "Moved to Want to Watch"
+      )
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update status")
     } finally {
       setIsUpdating(false)
     }
@@ -413,6 +456,33 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
               {new Date(item.next_episode_air_date).toLocaleDateString()}
             </span>
           )}
+
+          {!isDashboard &&
+            item.type === "movie" &&
+            (item.status === "watched" || item.status === "want_to_watch") && (
+              <VaultTooltip
+                label={
+                  item.status === "watched" ? "Move to Want to Watch" : "Mark as Watched"
+                }
+                enabled={!isUpdating}
+              >
+                <button
+                  type="button"
+                  onClick={handleQuickToggleMovieStatus}
+                  disabled={isUpdating}
+                  aria-label={
+                    item.status === "watched" ? "Move to Want to Watch" : "Mark as Watched"
+                  }
+                  className="hover:bg-primary hover:text-primary-fg absolute top-2 right-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-white/15 bg-black/65 text-white opacity-100 backdrop-blur-xs transition-all sm:opacity-0 sm:group-hover:opacity-100 disabled:opacity-50"
+                >
+                  {item.status === "watched" ? (
+                    <BookmarkBorderIcon sx={{ fontSize: 15 }} />
+                  ) : (
+                    <CheckIcon sx={{ fontSize: 15 }} />
+                  )}
+                </button>
+              </VaultTooltip>
+            )}
 
           {/* Overlaid Watching Quick-Tick Bar inside 2:3 bounds so shelf cards stay identical height */}
           {isWatchingSeries && !isDashboard && (

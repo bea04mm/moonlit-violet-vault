@@ -21,6 +21,7 @@ import Link from "next/link"
 import { ProgressLogger } from "./ProgressLogger"
 import { DeleteButton } from "./DeleteButton"
 import { BookMatchFixer } from "./BookMatchFixer"
+import { TmdbMatchFixer } from "./TmdbMatchFixer"
 import { updateMediaProgress, refreshMovieMetadataAction } from "@/lib/actions/mediaActions"
 import FavoriteIcon from "@mui/icons-material/Favorite"
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder"
@@ -229,7 +230,11 @@ export function MediaDetail({ item }: MediaDetailProps) {
               <span>{isFavorite ? "Favorited" : "Add to Favorites"}</span>
             </button>
 
-            {item.type === "book" && <BookMatchFixer item={item} />}
+            {item.type === "book" ? (
+              <BookMatchFixer item={item} />
+            ) : (
+              <TmdbMatchFixer item={item} />
+            )}
 
             {item.type === "movie" && (
               <VaultTooltip
@@ -386,7 +391,13 @@ export function MediaDetail({ item }: MediaDetailProps) {
                       </div>
                     )}
                     {item.episode_count && item.episode_count > 0 && (
-                      <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                      <div
+                        className={`flex flex-col items-center justify-center px-5 py-3 text-center ${
+                          item.season_count && item.season_count > 0
+                            ? "col-span-2 max-sm:border-l-0 sm:col-span-1"
+                            : ""
+                        }`}
+                      >
                         <span className="text-muted mb-0.5 text-xs font-medium">Progress</span>
                         <span className="text-heading font-mono text-xl font-bold">
                           {Math.round(((item.episodes_seen || 0) / item.episode_count) * 100)}%

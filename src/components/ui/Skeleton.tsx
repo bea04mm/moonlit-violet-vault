@@ -102,21 +102,20 @@ export function FranchisesIndexSkeleton() {
               className="bg-surface border-border flex flex-col justify-between rounded-xl border p-5"
             >
               <div>
-                <div className="mb-2.5 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="h-2.5 w-2.5 rounded-full" />
-                    <Skeleton className="h-4 w-20" />
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-5 w-1/2" />
                   </div>
                   <div className="flex items-center gap-1">
                     <Skeleton className="h-6 w-6 rounded-sm" />
                     <Skeleton className="h-6 w-6 rounded-sm" />
                   </div>
                 </div>
-                <Skeleton className="h-5 w-3/4" />
                 <Skeleton className="mt-2 h-3 w-full" />
                 <Skeleton className="mt-1.5 h-3 w-2/3" />
                 <div className="mt-4 flex items-center gap-1.5 py-1">
-                  {[...Array(4)].map((_, j) => (
+                  {[...Array(5)].map((_, j) => (
                     <Skeleton key={j} className="h-16 w-11 shrink-0 rounded-md" />
                   ))}
                 </div>
@@ -350,6 +349,7 @@ export function MediaDetailSkeleton({
               <Skeleton className="h-6 w-16 rounded-full" />
             </div>
             <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-9 w-full rounded-xl" />
           </div>
 
           <div className="flex w-full flex-1 flex-col gap-6">
@@ -369,9 +369,14 @@ export function MediaDetailSkeleton({
             </div>
 
             {showProgressStrip && (
-              <div className="border-border bg-surface divide-border inline-grid grid-flow-col divide-x rounded-xl border">
+              <div className="border-border bg-surface divide-border grid grid-cols-2 divide-x divide-y rounded-xl border sm:inline-grid sm:auto-cols-fr sm:grid-flow-col sm:divide-y-0">
                 {[...Array(3)].map((_, i) => (
-                  <div key={i} className="flex flex-col items-center gap-1.5 px-5 py-3">
+                  <div
+                    key={i}
+                    className={`flex flex-col items-center gap-1.5 px-5 py-3 ${
+                      i === 2 ? "col-span-2 max-sm:border-l-0 sm:col-span-1" : ""
+                    }`}
+                  >
                     <Skeleton className="h-3 w-14" />
                     <Skeleton className="h-6 w-10" />
                   </div>

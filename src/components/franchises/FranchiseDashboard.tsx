@@ -701,11 +701,8 @@ export function FranchiseDashboard({
         </div>
         <div className="bg-surface-elevated border-border-subtle mt-3 h-1.5 w-full overflow-hidden rounded-full border">
           <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{
-              width: `${stats.percent}%`,
-              backgroundColor: brandColor,
-            }}
+            className="bg-primary h-full rounded-full transition-all duration-500"
+            style={{ width: `${stats.percent}%` }}
           />
         </div>
       </section>

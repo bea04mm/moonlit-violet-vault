@@ -22,6 +22,10 @@ export interface MediaGridProps {
    * Poster shelf grid vs compact index list.
    */
   viewMode?: "shelf" | "list"
+  /**
+   * Optional extra classes for the grid container.
+   */
+  className?: string
 }
 
 /**
@@ -31,6 +35,7 @@ export function MediaGrid({
   items,
   emptyMessage = "Nothing here yet. Start adding to vault!",
   viewMode = "shelf",
+  className = "",
 }: MediaGridProps) {
   if (items.length === 0) {
     return (
@@ -55,7 +60,9 @@ export function MediaGrid({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+    <div
+      className={`grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 ${className}`}
+    >
       {items.map((item, index) => (
         <MediaCard key={item.id} item={item} priority={index < 12} variant="shelf" />
       ))}
