@@ -26,7 +26,7 @@ import { deleteFranchiseAction, type FranchiseSummary } from "@/lib/actions/fran
 import { PageHeader } from "@/components/layout/PageHeader"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
-import { usePersistedSort } from "@/lib/utils/usePersistedSort"
+import { usePersistedSort } from "@/lib/hooks/usePersistedSort"
 import { splitFranchiseTitle } from "@/lib/utils/franchiseTitle"
 
 /** Sort modes available on the Franchises Hub. */

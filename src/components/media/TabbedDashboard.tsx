@@ -23,7 +23,7 @@ import {
   hasAiredUnwatchedEpisode,
   getLastModifiedTime,
 } from "@/lib/utils/formatters"
-import { usePersistedSort } from "@/lib/utils/usePersistedSort"
+import { usePersistedSort } from "@/lib/hooks/usePersistedSort"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { MediaCardSkeleton, MediaCardRowSkeleton, Skeleton } from "@/components/ui/Skeleton"

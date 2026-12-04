@@ -59,7 +59,7 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { splitFranchiseTitle, resolveFranchiseMediaType } from "@/lib/utils/franchiseTitle"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
-import { usePersistedSort } from "@/lib/utils/usePersistedSort"
+import { usePersistedSort } from "@/lib/hooks/usePersistedSort"
 
 const CHECKLIST_SORT_OPTIONS = ["year-asc", "year-desc", "catalog"] as const
 
