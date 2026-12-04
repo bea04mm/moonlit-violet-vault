@@ -1,7 +1,7 @@
 /**
  * Random backlog picker modal & global shake-to-pick listener.
  * Selects a random Movie (Want to Watch), Series (Want to Watch), or Book (Want to Read)
- * from the user's vault via button tap or mobile shake gesture.
+ * from the user's vault with type & length filters (persisted in localStorage) via button tap or mobile shake gesture.
  *
  * @packageDocumentation
  */

@@ -23,6 +23,7 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | 🪐 **Franchise Sagas**             | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery & vault linking |
 | 🌟 **Fresh Picks**                 | 16 daily AI-curated suggestions (movies, series, books, and recipes) with cover art, category tabs, and one-click Vault add                |
+| 🎲 **Random Backlog Picker**       | Auto-pick a random Movie, Series, or Book from your Want to Watch / Want to Read lists by length (Short/Medium/Long) via tap or phone shake |
 | 🎬 **Movie Tracker**               | Browse, rate, and filter movies with collapsible tag/genre trays, director tracking & TMDB refresh    |
 | 📺 **Series Tracker**              | Track ongoing and completed TV series with episode-level precision, average episode runtimes, "Mark Regular Seasons" (excluding Specials), air-date-aware Watching/Waiting transitions & auto-syncing |
 | 📚 **Book Vault**                  | Import from Goodreads CSV with full metadata enrichment & live reading stopwatch                      |
@@ -195,7 +196,7 @@ moonlit-violet-vault/
 │   │   └── login/               # Public login page
 │   ├── components/              # UI, Media, Franchises, Layout, and Auth components
 │   │   ├── franchises/          # Checklists, AI discovery/generation modals, and index views
-│   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard, TmdbMatchFixer, DailySuggestions
+│   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard, TmdbMatchFixer, DailySuggestions, RandomPicker
 │   │   ├── layout/              # Sidebar, CommandPalette, PageHeader, ThemeToggle, BackToTopButton
 │   │   └── ui/                  # Badge, Skeleton, VaultTooltip, ConfirmDialog
 │   ├── data/

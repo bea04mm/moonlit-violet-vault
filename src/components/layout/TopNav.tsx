@@ -1,7 +1,7 @@
 /**
  * Sticky editorial top navigation shell for all authenticated vault pages.
- * Houses primary media routes, utility links, quick search (Ctrl+K), Add to Vault,
- * theme toggle, and a responsive mobile drawer menu.
+ * Houses primary media routes, utility links, quick search (Ctrl+K), Random Picker,
+ * Add to Vault, theme toggle, and a responsive mobile drawer menu.
  *
  * @packageDocumentation
  */
