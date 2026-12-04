@@ -14,6 +14,7 @@ import { SignOutButton } from "@/components/auth/SignOutButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { AddMediaModal } from "@/components/media/AddMediaModal"
+import { RandomPicker } from "@/components/media/RandomPicker"
 import AddIcon from "@mui/icons-material/Add"
 import NightlightIcon from "@mui/icons-material/Nightlight"
 import SearchIcon from "@mui/icons-material/Search"
@@ -175,6 +176,8 @@ export function TopNav() {
                 </kbd>
               </button>
             </VaultTooltip>
+
+            <RandomPicker />
 
             <VaultTooltip label="Add to Vault" placement="bottom">
               <button
