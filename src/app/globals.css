@@ -106,6 +106,7 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
+  accent-color: var(--theme-primary);
 
   /* Moonlit Violet Vault Dark Theme */
   --theme-background: #0b0a10;
