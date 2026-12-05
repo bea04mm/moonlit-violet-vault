@@ -39,13 +39,11 @@ export interface VaultStats {
 }
 
 /**
- * Business logic layer — sits between repositories and UI.
- * Handles aggregation, formatting helpers, and domain logic.
+ * Computes aggregated vault stats from a list of items with `type` and `status`.
  */
-export async function getVaultStats(): Promise<VaultStats> {
-  const repo = await getMediaRepository()
-  const allItems = await repo.findAll()
-
+export function computeVaultStats(
+  items: Pick<MediaItem, "type" | "status">[]
+): VaultStats {
   let totalMovies = 0
   let totalSeries = 0
   let totalBooks = 0
@@ -56,7 +54,7 @@ export async function getVaultStats(): Promise<VaultStats> {
   let currentlyWatching = 0
   let currentlyReading = 0
 
-  for (const item of allItems) {
+  for (const item of items) {
     if (item.type === "movie") {
       totalMovies++
       if (item.status === "watched") watchedMovies++
@@ -85,6 +83,16 @@ export async function getVaultStats(): Promise<VaultStats> {
     currentlyWatching,
     currentlyReading,
   }
+}
+
+/**
+ * Business logic layer — sits between repositories and UI.
+ * Handles aggregation, formatting helpers, and domain logic.
+ */
+export async function getVaultStats(): Promise<VaultStats> {
+  const repo = await getMediaRepository()
+  const allItems = await repo.findAll({ columns: "type, status" })
+  return computeVaultStats(allItems)
 }
 
 /**

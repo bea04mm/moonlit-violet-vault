@@ -17,7 +17,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { getMediaRepository } from "@/lib/repositories/mediaRepository"
+import { getMediaRepository, LIST_COLUMNS } from "@/lib/repositories/mediaRepository"
 import { formatSynopsis } from "@/lib/utils/formatters"
 import type {
   MediaItem,
@@ -709,7 +709,7 @@ export async function deleteMediaFromVault(id: string): Promise<void> {
  */
 export async function getAllMediaAction(): Promise<MediaItem[]> {
   const repo = await getMediaRepository()
-  return repo.findAll()
+  return repo.findAll({ columns: LIST_COLUMNS })
 }
 
 /**
@@ -717,7 +717,7 @@ export async function getAllMediaAction(): Promise<MediaItem[]> {
  */
 export async function getAllVaultTagsAction(): Promise<string[]> {
   const repo = await getMediaRepository()
-  const items = await repo.findAll()
+  const items = await repo.findAll({ columns: "tags" })
   const tagSet = new Set<string>()
 
   for (const item of items) {
@@ -736,7 +736,11 @@ export async function getAllVaultTagsAction(): Promise<string[]> {
 /**
  * Syncs TV series seasons and episodes from TMDB.
  */
-export async function syncSeriesSeasons(id: string, tmdbId: number): Promise<void> {
+export async function syncSeriesSeasons(
+  id: string,
+  tmdbId: number,
+  options?: { skipRevalidate?: boolean }
+): Promise<void> {
   /**
    * The repository instance used to fetch and update the series.
    */
@@ -810,7 +814,9 @@ export async function syncSeriesSeasons(id: string, tmdbId: number): Promise<voi
     ...(changed ? {} : { updated_at: currentItem.updated_at }),
   })
 
-  revalidatePath("/", "layout")
+  if (!options?.skipRevalidate) {
+    revalidatePath("/", "layout")
+  }
 }
 
 /**
@@ -826,7 +832,9 @@ export async function syncAllSeriesAction(force = false): Promise<{
 }> {
   try {
     const repo = await getMediaRepository()
-    const series = await repo.findByType("series")
+    const series = await repo.findByType("series", {
+      columns: "id, title, tmdb_id, tmdb_status, last_synced_at, cover_url, synopsis",
+    })
     let syncedCount = 0
     const now = new Date()
 
@@ -851,7 +859,7 @@ export async function syncAllSeriesAction(force = false): Promise<{
                     : item.cover_url,
                   synopsis: match.overview || item.synopsis,
                 })
-                await syncSeriesSeasons(item.id, match.id)
+                await syncSeriesSeasons(item.id, match.id, { skipRevalidate: true })
                 syncedCount++
                 continue
               }
@@ -863,11 +871,11 @@ export async function syncAllSeriesAction(force = false): Promise<{
         continue
       }
 
-      let needsSync =
-        force ||
-        !item.last_synced_at ||
-        !item.season_progress ||
-        Object.keys(item.season_progress).length === 0
+      if (!force && (item.tmdb_status === "Ended" || item.tmdb_status === "Canceled") && item.last_synced_at) {
+        continue
+      }
+
+      let needsSync = force || !item.last_synced_at
       if (!needsSync && item.last_synced_at) {
         const lastSync = new Date(item.last_synced_at)
         const diffHours = (now.getTime() - lastSync.getTime()) / (1000 * 60 * 60)
@@ -878,7 +886,7 @@ export async function syncAllSeriesAction(force = false): Promise<{
 
       if (needsSync) {
         try {
-          await syncSeriesSeasons(item.id, item.tmdb_id)
+          await syncSeriesSeasons(item.id, item.tmdb_id, { skipRevalidate: true })
           syncedCount++
         } catch (err) {
           console.warn(`[SyncSeries] Failed to sync ${item.title}:`, err)
@@ -886,8 +894,10 @@ export async function syncAllSeriesAction(force = false): Promise<{
       }
     }
 
-    revalidatePath("/series")
-    revalidatePath("/")
+    if (syncedCount > 0) {
+      revalidatePath("/series")
+      revalidatePath("/")
+    }
 
     return {
       success: true,
@@ -1200,7 +1210,10 @@ export async function syncAllMoviesAction(forceAll: boolean = false): Promise<{
   }
 
   const repo = await getMediaRepository()
-  const allMovies = await repo.findAll({ type: "movie" })
+  const allMovies = await repo.findAll({
+    type: "movie",
+    columns: "id, title, tmdb_id, director, genres, runtime_minutes, cover_url, synopsis, release_year",
+  })
 
   let updatedCount = 0
 

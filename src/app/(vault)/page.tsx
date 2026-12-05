@@ -9,7 +9,7 @@ import { Suspense, ViewTransition } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import {
-  getVaultStats,
+  computeVaultStats,
   getMediaList,
   getRecentlyAdded,
   getFavorites,
@@ -77,12 +77,11 @@ function DashboardSkeleton() {
               <Skeleton className="h-5 w-28" />
             </div>
             <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-64 rounded-xl" />
               <Skeleton className="h-8 w-24 rounded-xl" />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[...Array(16)].map((_, index) => (
+            {[...Array(8)].map((_, index) => (
               <div
                 key={index}
                 className="border-border bg-surface flex flex-col justify-between gap-3 rounded-xl border p-3"
@@ -140,22 +139,21 @@ function DashboardSkeleton() {
  * Async content component that loads active queue, favorites, recent items, and totals.
  */
 async function DashboardContent() {
-  const [stats, watchingItems, readingItems, favoriteItems, recentItems, allItems] =
+  const [summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems] =
     await Promise.all([
-      getVaultStats(),
+      getMediaList({ columns: "type, status, title" }),
       getMediaList({ status: "watching", sortBy: "date_added", sortOrder: "desc" }),
       getMediaList({ status: "reading", sortBy: "date_added", sortOrder: "desc" }),
+      getMediaList({ type: "series", status: "watched" }),
       getFavorites(),
       getRecentlyAdded(5),
-      getMediaList({}),
     ])
 
-  const existingTitles = allItems.map((i) => i.title)
+  const stats = computeVaultStats(summaryRows)
+  const existingTitles = summaryRows.map((i) => i.title)
   const tasteHints = favoriteItems.flatMap((i) => i.genres ?? []).slice(0, 10)
 
-  const newlyAiredWatching = allItems.filter(
-    (i) => i.type === "series" && i.status === "watched" && hasAiredUnwatchedEpisode(i)
-  )
+  const newlyAiredWatching = watchedSeries.filter((i) => hasAiredUnwatchedEpisode(i))
 
   const inProgressItems = [...watchingItems, ...newlyAiredWatching, ...readingItems]
     .sort((a, b) => getLastModifiedTime(b) - getLastModifiedTime(a))

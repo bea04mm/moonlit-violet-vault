@@ -9,26 +9,35 @@
 
 import { useEffect, useRef } from "react"
 
+const AUTO_SYNC_KEY = "vault-last-auto-sync"
+const AUTO_SYNC_COOLDOWN_MS = 12 * 60 * 60 * 1000
+
 /**
- * Fires a single request to the cron sync endpoint 3 seconds after the page loads.
- * The delay prevents this background task from competing with the initial page render.
- * A ref guard ensures the fetch happens at most once per navigation, even in React
- * Strict Mode where effects run twice in development.
+ * Fires a single request to the cron sync endpoint 3 seconds after the page loads,
+ * at most once every 12 hours per browser.
  */
 export function AutoSyncTrigger() {
-  /**
-   * Ref used to track if the sync request has already been initiated.
-   */
   const hasTriggered = useRef(false)
 
   useEffect(() => {
-    // Only run once per page load to avoid spamming the API in strict mode
     if (hasTriggered.current) return
     hasTriggered.current = true
+
+    try {
+      const last = Number(localStorage.getItem(AUTO_SYNC_KEY) || "0")
+      if (Date.now() - last < AUTO_SYNC_COOLDOWN_MS) return
+    } catch {
+      // ignore storage errors
+    }
 
     // Wait a few seconds so it doesn't block initial page load performance
     const timer = setTimeout(async () => {
       try {
+        try {
+          localStorage.setItem(AUTO_SYNC_KEY, String(Date.now()))
+        } catch {
+          // ignore storage errors
+        }
         const res = await fetch("/api/cron/sync-series", {
           headers: { "x-internal-sync": "true" },
         })

@@ -9,6 +9,7 @@ import { Suspense } from "react"
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import { getMediaList } from "@/lib/services/mediaService"
+import { LIST_COLUMNS } from "@/lib/repositories/mediaRepository"
 import { TabbedDashboard, TabbedDashboardLoading } from "@/components/media/TabbedDashboard"
 
 /**
@@ -30,6 +31,7 @@ async function MoviesList() {
     type: "movie",
     sortBy: "date_added",
     sortOrder: "desc",
+    columns: LIST_COLUMNS,
   })
   return (
     <TabbedDashboard

@@ -263,8 +263,12 @@ export async function previewWatchlistBatch(items: WatchlistImportItem[]) {
   try {
     const repo = await getMediaRepository()
     const [existingMovies, existingSeries] = await Promise.all([
-      repo.findByType("movie"),
-      repo.findByType("series"),
+      repo.findByType("movie", {
+        columns: "id, type, title, tmdb_id, release_year, status, user_rating",
+      }),
+      repo.findByType("series", {
+        columns: "id, type, title, tmdb_id, release_year, status, user_rating",
+      }),
     ])
     const existing = [...existingMovies, ...existingSeries]
 
@@ -446,8 +450,12 @@ export async function importWatchlistBatch(items: WatchlistImportItem[]) {
   try {
     const repo = await getMediaRepository()
     const [existingMovies, existingSeries] = await Promise.all([
-      repo.findByType("movie"),
-      repo.findByType("series"),
+      repo.findByType("movie", {
+        columns: "id, type, title, tmdb_id, release_year, status, user_rating",
+      }),
+      repo.findByType("series", {
+        columns: "id, type, title, tmdb_id, release_year, status, user_rating",
+      }),
     ])
     const existing = [...existingMovies, ...existingSeries]
 
@@ -474,11 +482,13 @@ export async function importWatchlistBatch(items: WatchlistImportItem[]) {
 
         if (match) {
           if (item.allowUpdate) {
-            const progressUpdate =
+            const needsSeasonProgress =
               (item.status === "watched" || (item.nextSeason && item.nextEpisode)) &&
-              match.type === "series" &&
-              match.season_progress
-                ? await applySeasonProgress(match.season_progress, {
+              match.type === "series"
+            const fullMatch = needsSeasonProgress ? await repo.findById(match.id) : null
+            const progressUpdate =
+              fullMatch?.season_progress
+                ? await applySeasonProgress(fullMatch.season_progress, {
                     markAllRegular: item.status === "watched",
                     nextSeason: item.nextSeason,
                     nextEpisode: item.nextEpisode,

@@ -13,6 +13,13 @@ import { createClient } from "@/lib/supabase/server"
 import type { MediaItem, MediaType, MediaStatus } from "@/lib/supabase/database.types"
 
 /**
+ * Lightweight column projection for list views, search, and modals.
+ * Excludes heavy blobs (`season_progress`, `synopsis`, `raw_source_data`, `ingredients`, `instructions`, `reading_sessions`, `user_notes`).
+ */
+export const LIST_COLUMNS =
+  "id, type, title, original_title, tmdb_id, google_books_id, isbn, cover_url, genres, release_year, runtime_minutes, season_count, episode_count, author, director, status, user_rating, date_added, date_completed, ingestion_source, created_at, updated_at, is_favorite, pages_read, total_pages, episodes_seen, reading_time_minutes, last_synced_at, tmdb_status, next_episode_air_date, start_date, tags, sort_order, recipe_yield, prep_time_minutes, cook_time_minutes"
+
+/**
  * Optional filter / sort / pagination parameters accepted by `findAll` and related queries.
  */
 export interface MediaFilters {
@@ -52,6 +59,10 @@ export interface MediaFilters {
    * Number of rows to skip (for pagination).
    */
   offset?: number
+  /**
+   * Optional comma-separated column projection (defaults to "*").
+   */
+  columns?: string
 }
 
 /**
@@ -71,7 +82,7 @@ export interface MediaRepository {
    * @returns Array of created MediaItem records with database IDs.
    */
   batchInsert(items: Partial<MediaItem>[]): Promise<MediaItem[]>
-  update(id: string, updates: Partial<MediaItem>): Promise<MediaItem>
+  update(id: string, updates: Partial<MediaItem>): Promise<void>
   delete(id: string): Promise<void>
 }
 
@@ -90,9 +101,9 @@ export async function getMediaRepository(): Promise<MediaRepository> {
    */
   function buildQuery(filters?: MediaFilters) {
     /**
-     * The initial Supabase query fetching all columns from the media_items table.
+     * The initial Supabase query fetching requested columns from the media_items table.
      */
-    let query = supabase.from("media_items").select("*")
+    let query = supabase.from("media_items").select(filters?.columns ?? "*")
 
     if (filters?.type) query = query.eq("type", filters.type)
     if (filters?.status) query = query.eq("status", filters.status)
@@ -213,18 +224,15 @@ export async function getMediaRepository(): Promise<MediaRepository> {
     },
 
     async update(id, updates) {
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from("media_items")
         // @ts-expect-error Supabase update types can be overly strict with JSONb objects
         .update({ updated_at: new Date().toISOString(), ...updates })
         .eq("id", id)
-        .select()
-        .single()
 
       if (error) {
         throw new Error(`[MediaRepository] update: ${error.message}`)
       }
-      return data as MediaItem
     },
 
     async delete(id) {
