@@ -18,7 +18,7 @@ import {
   getOptimizedCoverUrl,
   hasAiredUnwatchedEpisode,
 } from "@/lib/utils/formatters"
-import { useState } from "react"
+import { useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
@@ -58,9 +58,16 @@ function getNextEpisodeInfo(item: MediaItem) {
       const data = item.season_progress[s]
       if (data.watched < data.total) {
         currentS = s
-        currentE = data.watched + 1
         seasonLeft = data.total - data.watched
-        currentEpTitle = data.episodes?.[String(currentE)]?.title || ""
+        if (data.episodes) {
+          const nextEpKey = Object.keys(data.episodes)
+            .sort((a, b) => Number(a) - Number(b))
+            .find((k) => !data.episodes?.[k]?.watched)
+          currentE = nextEpKey ? Number(nextEpKey) : data.watched + 1
+          currentEpTitle = data.episodes[String(currentE)]?.title || ""
+        } else {
+          currentE = data.watched + 1
+        }
         break
       }
     }
@@ -114,6 +121,8 @@ function getMetaSummary(item: MediaItem): string {
  */
 export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCardProps) {
   const [isUpdating, setIsUpdating] = useState(false)
+  const [, startTransition] = useTransition()
+  const [optimisticItem, setOptimisticItem] = useOptimistic(item)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const pathname = usePathname()
   const isDashboard = pathname === "/"
@@ -130,52 +139,78 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
   const coverSrc = getOptimizedCoverUrl(item.cover_url) ?? getCoverPlaceholder(item.title)
 
   const hasNewEpisodes =
-    item.type === "series" && item.status === "watched" && hasAiredUnwatchedEpisode(item)
+    optimisticItem.type === "series" &&
+    optimisticItem.status === "watched" &&
+    hasAiredUnwatchedEpisode(optimisticItem)
   const isWatchingSeries =
-    item.type === "series" && (item.status === "watching" || hasNewEpisodes)
+    optimisticItem.type === "series" && (optimisticItem.status === "watching" || hasNewEpisodes)
   const isWaitingSeries =
-    item.type === "series" &&
-    item.status === "watched" &&
-    item.tmdb_status === "Returning Series" &&
+    optimisticItem.type === "series" &&
+    optimisticItem.status === "watched" &&
+    optimisticItem.tmdb_status === "Returning Series" &&
     !hasNewEpisodes
-  const hasRating = item.user_rating !== null && item.user_rating !== undefined
+  const hasRating = optimisticItem.user_rating !== null && optimisticItem.user_rating !== undefined
 
-  const { currentS, currentE, seasonLeft, currentEpTitle } = getNextEpisodeInfo(item)
-  const creator = item.author ?? item.director
-  const metaSummary = getMetaSummary(item)
+  const { currentS, currentE, seasonLeft, currentEpTitle } = getNextEpisodeInfo(optimisticItem)
+  const creator = optimisticItem.author ?? optimisticItem.director
+  const metaSummary = getMetaSummary(optimisticItem)
 
-  const handleQuickAddEpisode = async (e?: React.SyntheticEvent | Event) => {
+  const handleQuickAddEpisode = (e?: React.SyntheticEvent | Event) => {
     e?.preventDefault()
     e?.stopPropagation()
     if (isUpdating) return
 
-    setIsUpdating(true)
-    try {
-      const newCount = item.episodes_seen + 1
-      let newStatus = item.status
-      if (item.episode_count && newCount >= item.episode_count) {
-        newStatus = "watched"
-      }
+    const newCount = optimisticItem.episodes_seen + 1
+    let newStatus = optimisticItem.status
+    if (optimisticItem.episode_count && newCount >= optimisticItem.episode_count) {
+      newStatus = "watched"
+    }
 
-      const newSeasonProgress = item.season_progress ? { ...item.season_progress } : null
-      if (newSeasonProgress && currentS) {
+    const newSeasonProgress = optimisticItem.season_progress
+      ? { ...optimisticItem.season_progress }
+      : null
+    if (newSeasonProgress && currentS) {
+      const season = newSeasonProgress[currentS]
+      const epKey = String(currentE)
+      if (season.episodes?.[epKey]) {
+        const updatedEpisodes = {
+          ...season.episodes,
+          [epKey]: { ...season.episodes[epKey], watched: true },
+        }
         newSeasonProgress[currentS] = {
-          ...newSeasonProgress[currentS],
-          watched: newSeasonProgress[currentS].watched + 1,
+          ...season,
+          episodes: updatedEpisodes,
+          watched: Object.values(updatedEpisodes).filter((ep) => ep.watched).length,
+        }
+      } else {
+        newSeasonProgress[currentS] = {
+          ...season,
+          watched: season.watched + 1,
         }
       }
+    }
 
-      await updateMediaProgress(item.id, {
+    setIsUpdating(true)
+    startTransition(async () => {
+      setOptimisticItem({
+        ...optimisticItem,
         episodes_seen: newCount,
         season_progress: newSeasonProgress,
         status: newStatus,
       })
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Unknown error"
-      toast.error("Failed to update progress: " + msg)
-    } finally {
-      setIsUpdating(false)
-    }
+      try {
+        await updateMediaProgress(item.id, {
+          episodes_seen: newCount,
+          season_progress: newSeasonProgress,
+          status: newStatus,
+        })
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Unknown error"
+        toast.error("Failed to update progress: " + msg)
+      } finally {
+        setIsUpdating(false)
+      }
+    })
   }
 
   const handleQuickToggleMovieStatus = async (e: React.SyntheticEvent | Event) => {
