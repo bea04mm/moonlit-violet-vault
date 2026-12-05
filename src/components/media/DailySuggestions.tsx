@@ -25,15 +25,7 @@ import { TYPE_LABELS } from "@/lib/constants"
 import { Skeleton } from "@/components/ui/Skeleton"
 import type { MediaType } from "@/lib/supabase/database.types"
 
-const STORAGE_KEY = "vault-daily-picks-v4"
-
-const FILTER_TABS: Array<{ id: "all" | MediaType; label: string }> = [
-  { id: "all", label: "All" },
-  { id: "movie", label: "Movies" },
-  { id: "series", label: "Series" },
-  { id: "book", label: "Books" },
-  { id: "recipe", label: "Recipes" },
-]
+const STORAGE_KEY = "vault-daily-picks-v5"
 
 interface CachedPicks {
   date: string
@@ -62,7 +54,6 @@ export function DailySuggestions({
 }) {
   const router = useRouter()
   const [items, setItems] = useState<DailySuggestion[]>([])
-  const [activeType, setActiveType] = useState<"all" | MediaType>("all")
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [addedTitles, setAddedTitles] = useState<Set<string>>(new Set())
@@ -140,8 +131,7 @@ export function DailySuggestions({
 
   const visibleItems = items.filter((i) => {
     const norm = i.title.toLowerCase().replace(/[^a-z0-9]/g, "")
-    if (existingSet.has(norm)) return false
-    return activeType === "all" || i.type === activeType
+    return !existingSet.has(norm)
   })
 
   return (
@@ -160,32 +150,6 @@ export function DailySuggestions({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {items.length > 0 && (
-            <div className="border-border bg-surface flex items-center rounded-xl border p-0.5 text-[11px] font-semibold">
-              {FILTER_TABS.map((tab) => {
-                const count =
-                  tab.id === "all"
-                    ? items.length
-                    : items.filter((i) => i.type === tab.id).length
-                const isActive = activeType === tab.id
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveType(tab.id)}
-                    className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
-                      isActive
-                        ? "bg-primary/15 text-primary"
-                        : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    {tab.label} ({count})
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
           <button
             type="button"
             onClick={() => fetchPicks(items.map((i) => i.title))}
@@ -203,7 +167,7 @@ export function DailySuggestions({
 
       {isLoading ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[...Array(activeType === "all" ? 16 : 4)].map((_, i) => (
+          {[...Array(8)].map((_, i) => (
             <div
               key={i}
               className="border-border bg-surface flex flex-col justify-between gap-3 rounded-xl border p-3"
