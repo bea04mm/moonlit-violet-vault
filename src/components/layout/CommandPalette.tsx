@@ -4,10 +4,9 @@
  *
  * Features:
  *  - Without a query: shows quick-navigation links to all main sections.
- *  - With a query: searches all vault items with fuzzy multi-term matching,
- *    grouped by type (Movies, Series, Books, Recipes).
+ *  - With a query: searches all vault items with relevance ranking, accent/punctuation
+ *    normalization, and Damerau-Levenshtein typo tolerance, filterable by media type.
  *  - Keyboard navigation: Arrow Up/Down to move selection, Enter to navigate.
- *  - Items already in the vault show a "View in Vault" button instead of adding.
  *
  * @packageDocumentation
  */
@@ -47,6 +46,10 @@ type PaletteOption =
   | { type: "nav"; id: string; label: string; icon: React.ReactNode; path: string }
   | { type: "item"; id: string; item: MediaItem; path: string }
 
+/**
+ * Returns true if `a` and `b` are within `maxDist` Damerau-Levenshtein edits
+ * (insertions, deletions, substitutions, or adjacent transpositions).
+ */
 function isWithinEdits(a: string, b: string, maxDist: number): boolean {
   if (Math.abs(a.length - b.length) > maxDist) return false
   if (a === b) return true
@@ -72,6 +75,9 @@ function isWithinEdits(a: string, b: string, maxDist: number): boolean {
   return dp[m][n] <= maxDist
 }
 
+/**
+ * Strips diacritics, lowercases, and normalizes punctuation to spaces for matching.
+ */
 function normalizeSearch(text: string): string {
   return text
     .normalize("NFD")

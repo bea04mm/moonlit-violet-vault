@@ -35,7 +35,7 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 | ⭐ **Favorites Carousel**          | Highlight your favorite items in a centered horizontal swipeable carousel                             |
 | 📱 **Progressive Web App**         | Install natively on iOS, Android, and Desktop with offline support                                    |
 | 🧭 **Collapsible Sidebar**         | Sticky desktop rail (expandable/collapsible with portal tooltips) and slide-over mobile drawer        |
-| ⚡ **Command Palette**             | Press `Ctrl+K` for global instant search and quick navigation across all galleries                    |
+| ⚡ **Command Palette**             | Press `Ctrl+K` for typo-tolerant, accent-aware global search (relevance ranked) and quick navigation |
 | 🏷️ **Clean Tag & Genre Filtering** | Collapsible tag bar aggregating both custom tags and official genres without clutter                  |
 | 🗂️ **Grid & List Views**           | Cookie + localStorage-persisted shelf/list layouts with matching Suspense skeletons                   |
 | 🌙 **Dual Theme Aesthetic**        | Moonlit Violet Dark Craft mode & Warm Paper Craft Light mode with seamless theme toggling             |
@@ -61,7 +61,7 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 - **[TMDB API](https://developer.themoviedb.org/)** — movie & TV series metadata, director/creator credits, high-res posters, and episode airing status
 - **[Google Books API](https://developers.google.com/books)** & **[OpenLibrary](https://openlibrary.org/)** — book metadata, ISBN resolution, and covers (Google Books first, OpenLibrary fallback)
 - **[TheMealDB](https://www.themealdb.com/)** — recipe search, dish photos, ingredients, and instructions
-- **[Google Gemini Vision & Generative Models](https://ai.google.dev/)** (`gemini-3.8-flash` fallback chain) — AI OCR title extraction, daily Fresh Picks, and franchise slate discovery
+- **[Google Gemini Vision & Generative Models](https://ai.google.dev/)** (`gemini-3.5-flash-lite` / `gemini-flash-latest` fallback chain) — AI OCR title extraction, daily Fresh Picks (with TMDB/OpenLibrary/TheMealDB fallback), and franchise slate discovery
 - **[Supabase](https://supabase.com/)** — PostgreSQL Database, Authentication, Row Level Security, and `@supabase/ssr`
 
 ---
@@ -197,7 +197,7 @@ moonlit-violet-vault/
 │   ├── components/              # UI, Media, Franchises, Layout, and Auth components
 │   │   ├── franchises/          # Checklists, AI discovery/generation modals, and index views
 │   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard, TmdbMatchFixer, DailySuggestions, RandomPicker
-│   │   ├── layout/              # Sidebar, CommandPalette, PageHeader, ThemeToggle, BackToTopButton
+│   │   ├── layout/              # TopNav, AutoSyncTrigger, CommandPalette, PageHeader, ThemeToggle, BackToTopButton
 │   │   └── ui/                  # Badge, Skeleton, VaultTooltip, ConfirmDialog
 │   ├── data/
 │   │   └── franchises/          # Master viewing checklists (MCU, DC) & markdown parsers
