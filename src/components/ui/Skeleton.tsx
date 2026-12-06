@@ -326,9 +326,11 @@ export function AnalyticsSkeleton() {
 export function MediaDetailSkeleton({
   showProgressStrip = true,
   showRuntimeBadge = false,
+  showRefreshButton = false,
 }: {
   showProgressStrip?: boolean
   showRuntimeBadge?: boolean
+  showRefreshButton?: boolean
 } = {}) {
   return (
     <ViewTransition exit="vault-skeleton">
@@ -350,6 +352,7 @@ export function MediaDetailSkeleton({
             </div>
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-9 w-full rounded-xl" />
+            {showRefreshButton && <Skeleton className="h-9 w-full rounded-xl" />}
           </div>
 
           <div className="flex w-full flex-1 flex-col gap-6">
