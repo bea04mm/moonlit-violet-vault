@@ -22,7 +22,7 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 | Feature                            | Description                                                                                           |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | 🪐 **Franchise Sagas**             | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery & vault linking |
-| 🌟 **Fresh Picks**                 | 16 daily AI-curated suggestions (movies, series, books, and recipes) with cover art, category tabs, and one-click Vault add                |
+| 🌟 **Fresh Picks**                 | 8 daily AI-curated suggestions (2 movies, 2 series, 2 books, and 2 recipes) with cover art, TMDB/Open Library/TheMealDB fallbacks, and one-click Vault add |
 | 🎲 **Random Backlog Picker**       | Auto-pick a random Movie, Series, or Book from your Want to Watch / Want to Read lists by length (Short/Medium/Long) via tap or phone shake |
 | 🎬 **Movie Tracker**               | Browse, rate, and filter movies with collapsible tag/genre trays, director tracking & TMDB refresh    |
 | 📺 **Series Tracker**              | Track ongoing and completed TV series with episode-level precision, average episode runtimes, "Mark Regular Seasons" (excluding Specials), air-date-aware Watching/Waiting transitions & auto-syncing |
@@ -219,7 +219,7 @@ moonlit-violet-vault/
 The Vault automatically keeps media metadata fresh:
 
 - **Automated Series & Movie Sync**: [`/api/cron/sync-series`](file:///c:/Users/Utilizador/Documents/moonlit-violet-vault/src/app/api/cron/sync-series/route.ts) periodically refreshes TV air dates, next episodes, season progress, and movie director credits via TMDB.
-- **Client Heartbeat Trigger**: `AutoSyncTrigger` fires a low-overhead background ping a few seconds after initial vault load.
+- **Client Heartbeat Trigger**: `AutoSyncTrigger` fires a low-overhead background ping a few seconds after initial vault load (throttled to once every 12 hours via `localStorage`).
 - **On-Demand Single Refresh**: Refresh individual movies or series directly from their detail pages at any time.
 
 ---
