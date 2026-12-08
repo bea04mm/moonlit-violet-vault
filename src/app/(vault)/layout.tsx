@@ -8,12 +8,14 @@
 import { TopNav } from "@/components/layout/TopNav"
 import { AutoSyncTrigger } from "@/components/layout/AutoSyncTrigger"
 import { BackToTopButton } from "@/components/layout/BackToTopButton"
+import { PullToRefresh } from "@/components/layout/PullToRefresh"
 import { Toaster } from "sonner"
 
 export default function VaultLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-background min-h-screen">
       <AutoSyncTrigger />
+      <PullToRefresh />
       <TopNav />
       <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-16 sm:px-6 sm:py-8 lg:px-8">
         {children}

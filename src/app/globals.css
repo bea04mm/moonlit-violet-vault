@@ -352,6 +352,11 @@ html.theme-switching::view-transition-new(root) {
   }
 }
 
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
