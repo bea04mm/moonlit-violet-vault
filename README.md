@@ -1,4 +1,4 @@
-# 🌙 Moonlit Violet Vault
+# Moonlit Violet Vault
 
 <div align="center">
 
@@ -11,50 +11,50 @@
 **A personal media management sanctuary for movies, TV series, franchises, books, and recipes.**  
 _Built with clean architecture, cute violet aesthetics, and smart AI data pipelines — all entirely within Next.js._
 
-[Features](#-features) · [Tech Stack](#-tech-stack) · [Architecture](#-architecture) · [Setup](#-setup) · [Project Structure](#-project-structure) · [Database Migrations](#-database-migrations)
+[Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Setup](#setup) · [Project Structure](#project-structure) · [Database Migrations](#database-migrations)
 
 </div>
 
 ---
 
-## ✨ Features
+## Features
 
-| Feature                            | Description                                                                                           |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 🪐 **Franchise Sagas**             | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery & vault linking |
-| 🌟 **Fresh Picks**                 | 8 daily AI-curated suggestions (2 movies, 2 series, 2 books, and 2 recipes) with cover art, TMDB/Open Library/TheMealDB fallbacks, and one-click Vault add |
-| 🎲 **Random Backlog Picker**       | Auto-pick a random Movie, Series, or Book from your Want to Watch / Want to Read lists by length (Short/Medium/Long) via tap or phone shake |
-| 🎬 **Movie Tracker**               | Browse, rate, and filter movies with collapsible tag/genre trays, director tracking & TMDB refresh    |
-| 📺 **Series Tracker**              | Track ongoing and completed TV series with episode-level precision, average episode runtimes, "Mark Regular Seasons" (excluding Specials), air-date-aware Watching/Waiting transitions & auto-syncing |
-| 📚 **Book Vault**                  | Import from Goodreads CSV with full metadata enrichment & live reading stopwatch                      |
-| 🍳 **Recipe Vault**                | Track recipes, ingredients, and instructions (TheMealDB lookup & manual/URL entry)                    |
-| 📊 **Vault Wrapped**               | Spotify-style animated analytics & presentation of your media consumption                             |
-| 🪄 **In-App Import & Dedupe**      | Import Goodreads CSVs and JustWatch/CSV/JSON watchlists with TMDB preview, `S#E#` episode progress detection & duplicate cleanup |
-| 🔍 **Smart Match Fixer**           | Re-match movies, series, and books via TMDB (including direct TMDB URLs, Movie↔Series switching & "keep both" mode) or Google Books + OpenLibrary |
-| 📸 **Magic AI Scanner**            | Upload media covers or spine photos → multi-model Gemini OCR extracts titles automatically            |
-| ⭐ **Favorites Carousel**          | Highlight your favorite items in a centered horizontal swipeable carousel                             |
-| 📱 **Progressive Web App**         | Install natively on iOS, Android, and Desktop with offline support                                    |
-| 🧭 **Collapsible Sidebar**         | Sticky desktop rail (expandable/collapsible with portal tooltips) and slide-over mobile drawer        |
-| ⚡ **Command Palette**             | Press `Ctrl+K` for typo-tolerant, accent-aware global search (relevance ranked) and quick navigation |
-| 🏷️ **Clean Tag & Genre Filtering** | Collapsible tag bar aggregating both custom tags and official genres without clutter                  |
-| 🗂️ **Grid & List Views**           | Cookie + localStorage-persisted shelf/list layouts with matching Suspense skeletons                   |
-| 🌙 **Dual Theme Aesthetic**        | Moonlit Violet Dark Craft mode & Warm Paper Craft Light mode with seamless theme toggling             |
-| 🔒 **Private Vault**               | Google OAuth + email whitelist — only you can enter                                                   |
+| Feature                                                               | Description                                                                                                                                                                                          |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [**Franchise Sagas**](src/app/%28vault%29/franchises/page.tsx)        | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery & vault linking                                                           |
+| [**Fresh Picks**](src/components/media/DailySuggestions.tsx)          | 8 daily AI-curated suggestions (2 movies, 2 series, 2 books, and 2 recipes) with cover art, TMDB/Open Library/TheMealDB fallbacks, and one-click Vault add                                           |
+| [**Random Backlog Picker**](src/components/media/RandomPicker.tsx)    | Auto-pick a random Movie, Series, or Book from your Want to Watch / Want to Read lists by length (Short/Medium/Long) via tap or phone shake                                                          |
+| [**Movie Tracker**](src/app/%28vault%29/movies/page.tsx)              | Browse, rate, and filter movies with collapsible tag/genre trays, director tracking & TMDB refresh                                                                                                   |
+| [**Series Tracker**](src/app/%28vault%29/series/page.tsx)             | Track ongoing and completed TV series with episode-level precision, average episode runtimes, "Mark Regular Seasons" (excluding Specials), air-date-aware Watching/Waiting transitions & auto-syncing |
+| [**Book Vault**](src/app/%28vault%29/books/page.tsx)                  | Import from Goodreads CSV with full metadata enrichment & live reading stopwatch ([`ReadingTimer`](src/components/media/ReadingTimer.tsx))                                                           |
+| [**Recipe Vault**](src/app/%28vault%29/recipes/page.tsx)              | Track recipes, ingredients, and instructions (TheMealDB lookup & manual/URL entry)                                                                                                                   |
+| [**Vault Wrapped**](src/app/%28vault%29/wrapped/page.tsx)             | Spotify-style animated analytics & presentation of your media consumption ([`AnalyticsCharts`](src/components/analytics/AnalyticsCharts.tsx))                                                        |
+| [**In-App Import & Dedupe**](src/app/%28vault%29/import/page.tsx)     | Import Goodreads CSVs and JustWatch/CSV/JSON watchlists with TMDB preview, `S#E#` episode progress detection & duplicate cleanup                                                                     |
+| [**Smart Match Fixer**](src/components/media/TmdbMatchFixer.tsx)      | Re-match movies, series, and books via TMDB (including direct TMDB URLs, Movie↔Series switching & "keep both" mode) or Google Books + OpenLibrary ([`BookMatchFixer`](src/components/media/BookMatchFixer.tsx)) |
+| [**Magic AI Scanner**](src/lib/actions/ocrActions.ts)                 | Upload media covers or spine photos → multi-model Gemini OCR extracts titles automatically                                                                                                           |
+| [**Favorites Carousel**](src/components/media/FavoritesCarousel.tsx)  | Highlight your favorite items in a centered horizontal swipeable carousel                                                                                                                            |
+| [**Progressive Web App**](public/manifest.json)                       | Install natively on iOS, Android, and Desktop with offline support ([`sw.js`](public/sw.js))                                                                                                         |
+| [**Collapsible Sidebar**](src/components/layout/TopNav.tsx)           | Sticky desktop rail (expandable/collapsible with portal tooltips) and slide-over mobile drawer                                                                                                       |
+| [**Command Palette**](src/components/layout/CommandPalette.tsx)       | Press `Ctrl+K` for typo-tolerant, accent-aware global search (relevance ranked) and quick navigation                                                                                                 |
+| [**Clean Tag & Genre Filtering**](src/components/media/TabbedDashboard.tsx) | Collapsible tag bar aggregating both custom tags and official genres without clutter                                                                                                           |
+| [**Grid & List Views**](src/components/media/MediaGrid.tsx)           | Cookie + localStorage-persisted shelf/list layouts with matching Suspense skeletons ([`Skeleton`](src/components/ui/Skeleton.tsx))                                                                   |
+| [**Dual Theme Aesthetic**](src/components/layout/ThemeToggle.tsx)     | Moonlit Violet Dark Craft mode & Warm Paper Craft Light mode with seamless theme toggling                                                                                                            |
+| [**Private Vault**](src/proxy.ts)                                     | Google OAuth + email whitelist — only you can enter                                                                                                                                                  |
 
 ---
 
-## 🛠 Tech Stack
+## Tech Stack
 
 ### Frontend & Backend (Next.js App Router)
 
 - **[Next.js 16](https://nextjs.org/)** (React Server Components, Server Actions, Route Handlers, Turbopack)
 - **[React 19](https://react.dev/)**
 - **[Tailwind CSS v4](https://tailwindcss.com/)** — CSS-first theme with `@theme` block
-- **[Material UI v9](https://mui.com/)** — `@mui/material`, `@mui/x-date-pickers`, `@mui/icons-material` with unified theme bindings
+- **[Material UI v9](https://mui.com/)** — `@mui/material`, `@mui/x-date-pickers`, `@mui/icons-material` with [unified theme bindings](src/lib/mui/theme.ts)
 - **[Recharts](https://recharts.org/)** — interactive distribution and status overview charts
 - **[Framer Motion](https://www.framer.com/motion/)** — swipe gestures, animations, and transitions
-- **TypeScript 5** with strict mode
-- **Bricolage Grotesque** + **Geist** display & body fonts
+- **[TypeScript 5](https://www.typescriptlang.org/)** with strict mode ([`tsconfig.json`](tsconfig.json))
+- **Bricolage Grotesque** + **Geist** display & body fonts ([`layout.tsx`](src/app/layout.tsx))
 
 ### External APIs & Integrations
 
@@ -66,7 +66,7 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 
 ---
 
-## 🏛 Architecture
+## Architecture
 
 This project follows **Clean Architecture** principles, strictly separating concerns across layers entirely within Next.js:
 
@@ -106,22 +106,22 @@ This project follows **Clean Architecture** principles, strictly separating conc
 - Pages are thin — they call services and pass data to components
 - Components never import Supabase directly
 - `'use client'` is used only when browser APIs or state are genuinely needed
-- Auth is enforced at two levels: `proxy.ts` middleware (all routes) + Supabase RLS (database)
+- Auth is enforced at two levels: [`proxy.ts`](src/proxy.ts) middleware (all routes) + Supabase RLS (database)
 
 ---
 
-## 🎨 Design System
+## Design System
 
-The **Moonlit Violet Vault** aesthetic is defined entirely in `globals.css` using Tailwind v4's CSS-first `@theme` block.
+The **Moonlit Violet Vault** aesthetic is defined entirely in [`globals.css`](src/app/globals.css) using Tailwind v4's CSS-first `@theme` block.
 
 - **Glassmorphism** — `.glass-card` utility: `backdrop-filter: blur(12px)` with semi-transparent backgrounds
 - **Violet radial glow** — ambient background glow via `radial-gradient` on `body`
 - **Soft shadows** — `--shadow-card`, `--shadow-glow-*` custom shadow tokens
-- **Unified Headers** — Consistent `PageHeader` with violet gradient typography and signature handwriting accents across all vaults
+- **Unified Headers** — Consistent [`PageHeader`](src/components/layout/PageHeader.tsx) with violet gradient typography and signature handwriting accents across all vaults
 
 ---
 
-## 🚀 Setup
+## Setup
 
 ### Prerequisites
 
@@ -137,7 +137,7 @@ npm install
 
 ### 2. Configure environment
 
-Copy the example environment file and fill in your keys:
+Copy [`.env.example`](.env.example) and fill in your keys:
 
 ```bash
 cp .env.example .env
@@ -154,7 +154,7 @@ Key environment variables:
 ### 3. Set up Supabase
 
 1. Create a new project at [supabase.com](https://supabase.com/)
-2. In **SQL Editor**, run the migration scripts located sequentially in `supabase/migrations/`
+2. In **SQL Editor**, run the migration scripts located sequentially in [`supabase/migrations/`](supabase/migrations/)
 3. In **Authentication → Providers**, enable **Google** OAuth
 4. Add your Supabase URL and keys to `.env`
 
@@ -176,55 +176,54 @@ npm run dev
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
-```text
+<pre>
 moonlit-violet-vault/
-├── src/
-│   ├── app/
-│   │   ├── (vault)/             # Protected route group
-│   │   │   ├── franchises/      # Franchise hub & chronological viewing checklists
-│   │   │   ├── movies/          # Movie gallery, director credits, and refresh
-│   │   │   ├── series/          # TV series gallery and season progress trackers
-│   │   │   ├── books/           # Bookshelf and reading session stopwatch
-│   │   │   ├── recipes/         # Recipe vault and cooking guides
-│   │   │   ├── import/          # Goodreads CSV, JustWatch/watchlist importer, OCR & duplicate cleanup
-│   │   │   └── analytics/       # Vault Wrapped charts and insights
-│   │   ├── api/
-│   │   │   └── cron/sync-series # Automated background sync for series & movies
-│   │   ├── auth/callback/       # OAuth callback Route Handler
-│   │   └── login/               # Public login page
-│   ├── components/              # UI, Media, Franchises, Layout, and Auth components
-│   │   ├── franchises/          # Checklists, AI discovery/generation modals, and index views
-│   │   ├── media/               # MediaDetail, TabbedDashboard, MediaCard, TmdbMatchFixer, DailySuggestions, RandomPicker
-│   │   ├── layout/              # TopNav, AutoSyncTrigger, CommandPalette, PageHeader, ThemeToggle, BackToTopButton
-│   │   └── ui/                  # Badge, Skeleton, VaultTooltip, ConfirmDialog
-│   ├── data/
-│   │   └── franchises/          # Master viewing checklists (MCU, DC) & markdown parsers
-│   ├── lib/
-│   │   ├── actions/             # Server Actions (franchiseAiActions, importActions, mediaActions, suggestionActions, ocrActions)
-│   │   ├── repositories/        # Database access (mediaRepository.ts)
-│   │   ├── services/            # Business logic (mediaService.ts)
-│   │   ├── supabase/            # Supabase clients & typed database schemas
-│   │   └── utils/               # formatters.ts
-│   └── proxy.ts                 # Auth + email whitelist enforcement
-├── supabase/migrations/         # SQL schemas (001_initial_schema through 011_seed_default_franchises)
-└── docs/                        # Generated TypeDoc documentation site
-```
+├── <a href="src/">src/</a>
+│   ├── <a href="src/app/">app/</a>
+│   │   ├── <a href="src/app/(vault)/">(vault)/</a>             # Protected route group
+│   │   │   ├── <a href="src/app/(vault)/franchises/page.tsx">franchises/</a>      # Franchise hub &amp; chronological viewing checklists
+│   │   │   ├── <a href="src/app/(vault)/movies/page.tsx">movies/</a>          # Movie gallery, director credits, and refresh
+│   │   │   ├── <a href="src/app/(vault)/series/page.tsx">series/</a>          # TV series gallery and season progress trackers
+│   │   │   ├── <a href="src/app/(vault)/books/page.tsx">books/</a>           # Bookshelf and reading session stopwatch
+│   │   │   ├── <a href="src/app/(vault)/recipes/page.tsx">recipes/</a>         # Recipe vault and cooking guides
+│   │   │   ├── <a href="src/app/(vault)/import/page.tsx">import/</a>          # Goodreads CSV, JustWatch/watchlist importer, OCR &amp; duplicate cleanup
+│   │   │   ├── <a href="src/app/(vault)/analytics/page.tsx">analytics/</a>       # Distribution charts and status insights
+│   │   │   └── <a href="src/app/(vault)/wrapped/page.tsx">wrapped/</a>         # Vault Wrapped animated presentation
+│   │   ├── <a href="src/app/api/cron/sync-series/route.ts">api/cron/sync-series</a> # Automated background sync for series &amp; movies
+│   │   ├── <a href="src/app/auth/callback/route.ts">auth/callback/</a>       # OAuth callback Route Handler
+│   │   └── <a href="src/app/login/page.tsx">login/</a>               # Public login page
+│   ├── <a href="src/components/">components/</a>              # UI, Media, Franchises, Layout, and Auth components
+│   │   ├── <a href="src/components/franchises/">franchises/</a>          # Checklists, AI discovery/generation modals, and index views
+│   │   ├── <a href="src/components/media/">media/</a>               # <a href="src/components/media/MediaDetail.tsx">MediaDetail</a>, <a href="src/components/media/TabbedDashboard.tsx">TabbedDashboard</a>, <a href="src/components/media/MediaCard.tsx">MediaCard</a>, <a href="src/components/media/TmdbMatchFixer.tsx">TmdbMatchFixer</a>, <a href="src/components/media/DailySuggestions.tsx">DailySuggestions</a>, <a href="src/components/media/RandomPicker.tsx">RandomPicker</a>
+│   │   ├── <a href="src/components/layout/">layout/</a>              # <a href="src/components/layout/TopNav.tsx">TopNav</a>, <a href="src/components/layout/AutoSyncTrigger.tsx">AutoSyncTrigger</a>, <a href="src/components/layout/CommandPalette.tsx">CommandPalette</a>, <a href="src/components/layout/PageHeader.tsx">PageHeader</a>, <a href="src/components/layout/ThemeToggle.tsx">ThemeToggle</a>, <a href="src/components/layout/BackToTopButton.tsx">BackToTopButton</a>
+│   │   └── <a href="src/components/ui/">ui/</a>                  # <a href="src/components/ui/Badge.tsx">Badge</a>, <a href="src/components/ui/Skeleton.tsx">Skeleton</a>, <a href="src/components/ui/VaultTooltip.tsx">VaultTooltip</a>, <a href="src/components/ui/ConfirmDialog.tsx">ConfirmDialog</a>
+│   ├── <a href="src/data/franchises/franchiseData.ts">data/franchises/</a>         # Master viewing checklists (MCU, DC) &amp; markdown parsers
+│   ├── <a href="src/lib/">lib/</a>
+│   │   ├── <a href="src/lib/actions/">actions/</a>             # <a href="src/lib/actions/franchiseAiActions.ts">franchiseAiActions</a>, <a href="src/lib/actions/importActions.ts">importActions</a>, <a href="src/lib/actions/mediaActions.ts">mediaActions</a>, <a href="src/lib/actions/suggestionActions.ts">suggestionActions</a>, <a href="src/lib/actions/ocrActions.ts">ocrActions</a>
+│   │   ├── <a href="src/lib/repositories/mediaRepository.ts">repositories/</a>        # Database access (<a href="src/lib/repositories/mediaRepository.ts">mediaRepository.ts</a>)
+│   │   ├── <a href="src/lib/services/mediaService.ts">services/</a>            # Business logic (<a href="src/lib/services/mediaService.ts">mediaService.ts</a>)
+│   │   ├── <a href="src/lib/supabase/">supabase/</a>            # Supabase clients (<a href="src/lib/supabase/server.ts">server.ts</a>, <a href="src/lib/supabase/client.ts">client.ts</a>) &amp; <a href="src/lib/supabase/database.types.ts">database.types.ts</a>
+│   │   └── <a href="src/lib/utils/formatters.ts">utils/</a>               # <a href="src/lib/utils/formatters.ts">formatters.ts</a>
+│   └── <a href="src/proxy.ts">proxy.ts</a>                 # Auth + email whitelist enforcement
+├── <a href="supabase/migrations/">supabase/migrations/</a>         # SQL schemas (<a href="supabase/migrations/001_initial_schema.sql">001_initial_schema</a> through <a href="supabase/migrations/011_seed_default_franchises.sql">011_seed_default_franchises</a>)
+└── docs/                        # Generated TypeDoc site (<a href="typedoc.json">typedoc.json</a>)
+</pre>
 
 ---
 
-## 🔄 Background Sync & Automation
+## Background Sync & Automation
 
 The Vault automatically keeps media metadata fresh:
 
-- **Automated Series & Movie Sync**: [`/api/cron/sync-series`](file:///c:/Users/Utilizador/Documents/moonlit-violet-vault/src/app/api/cron/sync-series/route.ts) periodically refreshes TV air dates, next episodes, season progress, and movie director credits via TMDB.
-- **Client Heartbeat Trigger**: `AutoSyncTrigger` fires a low-overhead background ping a few seconds after initial vault load (throttled to once every 12 hours via `localStorage`).
+- **Automated Series & Movie Sync**: [`/api/cron/sync-series`](src/app/api/cron/sync-series/route.ts) periodically refreshes TV air dates, next episodes, season progress, and movie director credits via TMDB.
+- **Client Heartbeat Trigger**: [`AutoSyncTrigger`](src/components/layout/AutoSyncTrigger.tsx) fires a low-overhead background ping a few seconds after initial vault load (throttled to once every 12 hours via `localStorage`).
 - **On-Demand Single Refresh**: Refresh individual movies or series directly from their detail pages at any time.
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 The entire codebase is strictly documented using TSDoc / JSDoc standards. You can generate a static HTML site to browse the architecture:
 
@@ -236,7 +235,9 @@ _Open `docs/index.html` in your browser to view the interactive codebase documen
 
 ---
 
-## 🧹 Code Quality
+## Code Quality
+
+Configured via [`eslint.config.mjs`](eslint.config.mjs), [`tsconfig.json`](tsconfig.json), [`.prettierrc`](.prettierrc), and [`package.json`](package.json):
 
 ```bash
 npm run lint          # ESLint
@@ -247,56 +248,56 @@ npm run format:check  # Prettier (CI check)
 
 ---
 
-## 🗃️ Database Migrations
+## Database Migrations
 
 This project uses Supabase migrations for schema versioning. The migrations are executed sequentially:
 
-### `001_initial_schema.sql`
+### [`001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql)
 
 Initial Database Schema. Configures the base `media_items` table, custom enums (`media_type`, `media_status`, `ingestion_source`), UUID generation, Row Level Security (RLS) policies, and timestamp update triggers.
 
-### `002_add_progress_tracking.sql`
+### [`002_add_progress_tracking.sql`](supabase/migrations/002_add_progress_tracking.sql)
 
 Adds progress tracking columns to `media_items`: `is_favorite`, `pages_read`, `total_pages`, `episodes_seen`, and `reading_time_minutes`.
 
-### `003_add_season_progress.sql`
+### [`003_add_season_progress.sql`](supabase/migrations/003_add_season_progress.sql)
 
 Adds season-level tracking for TV series (`seasons_seen` integer column).
 
-### `004_add_last_synced_at.sql`
+### [`004_add_last_synced_at.sql`](supabase/migrations/004_add_last_synced_at.sql)
 
 Adds the `last_synced_at` timestamp column to track external API synchronization status.
 
-### `005_add_series_status.sql`
+### [`005_add_series_status.sql`](supabase/migrations/005_add_series_status.sql)
 
 Adds the `series_status` string column to track whether a TV show is Returning, Ended, or Canceled.
 
-### `006_add_reading_journal.sql`
+### [`006_add_reading_journal.sql`](supabase/migrations/006_add_reading_journal.sql)
 
 Adds the `reading_journal` JSONB column for logging daily thoughts while reading.
 
-### `007_add_tags_and_sort_order.sql`
+### [`007_add_tags_and_sort_order.sql`](supabase/migrations/007_add_tags_and_sort_order.sql)
 
 Adds custom categorization and ordering: `tags` text array and `sort_order` integer.
 
-### `008_add_recipes.sql`
+### [`008_add_recipes.sql`](supabase/migrations/008_add_recipes.sql)
 
 Expands the vault to support Recipes: adds `recipe` to `media_type`, adds cooking statuses, ingredients, and instructions.
 
-### `009_add_performance_indexes.sql`
+### [`009_add_performance_indexes.sql`](supabase/migrations/009_add_performance_indexes.sql)
 
 Database Optimization: creates B-Tree and GIN indexes on frequently queried columns (`user_id`, `type`, `status`, `date_added`, `is_favorite`).
 
-### `010_create_franchises_table.sql`
+### [`010_create_franchises_table.sql`](supabase/migrations/010_create_franchises_table.sql)
 
 Custom Franchises & Sagas Schema: creates the `franchises` table for storing user-created cinematic universes and dynamic viewing checklists with RLS policies and auto-updated timestamps.
 
-### `011_seed_default_franchises.sql`
+### [`011_seed_default_franchises.sql`](supabase/migrations/011_seed_default_franchises.sql)
 
 Seeds default franchise checklists into the `franchises` table.
 
 ---
 
-## 📄 License
+## License
 
-MIT — feel free to fork and build your own vault 🌙
+[MIT](LICENSE) — feel free to fork and build your own vault.
