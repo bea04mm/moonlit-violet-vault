@@ -37,13 +37,7 @@ import CloseIcon from "@mui/icons-material/Close"
  */
 export interface AddMediaModalProps {
   onClose: () => void
-}
-
-let pendingAddMedia: { query?: string; type?: MediaType } | null = null
-
-export function triggerAddMedia(options?: { query?: string; type?: MediaType }) {
-  pendingAddMedia = options ?? null
-  window.dispatchEvent(new CustomEvent("open-add-media"))
+  initialOptions?: { query?: string; type?: MediaType } | null
 }
 
 /**
@@ -51,25 +45,19 @@ export function triggerAddMedia(options?: { query?: string; type?: MediaType }) 
  * Uses a React Portal to escape any overflow-hidden parent containers.
  * The `mounted` guard prevents SSR hydration mismatches for the portal.
  */
-export function AddMediaModal({ onClose }: AddMediaModalProps) {
-  /**
-   * Next.js router instance for handling client-side navigation.
-   */
+export function AddMediaModal({ onClose, initialOptions }: AddMediaModalProps) {
   const router = useRouter()
-  /**
-   * Current URL pathname used to determine the active route or media type context.
-   */
   const pathname = usePathname()
 
   const [type, setType] = useState<MediaType>(() => {
-    if (pendingAddMedia?.type) return pendingAddMedia.type
+    if (initialOptions?.type) return initialOptions.type
     if (pathname.includes("series")) return "series"
     if (pathname.includes("books")) return "book"
     if (pathname.includes("recipes")) return "recipe"
     return "movie"
   })
 
-  const [query, setQuery] = useState(() => pendingAddMedia?.query ?? "")
+  const [query, setQuery] = useState(() => initialOptions?.query ?? "")
   const [results, setResults] = useState<SearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [isAdding, setIsAdding] = useState<string | null>(null)
@@ -79,7 +67,6 @@ export function AddMediaModal({ onClose }: AddMediaModalProps) {
 
   // Reset state when opened & handle escape key
   useEffect(() => {
-    pendingAddMedia = null
     getAllMediaAction().then(setVaultItems)
 
     /**

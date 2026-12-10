@@ -1,25 +1,54 @@
 /**
  * Sticky editorial top navigation shell for all authenticated vault pages.
- * Houses primary media routes, utility links, quick search (Ctrl+K), Random Picker,
- * Add to Vault, theme toggle, and a responsive mobile drawer menu.
+ * Houses primary media routes, utility links, theme toggle, a responsive mobile drawer,
+ * and lazy-loaded triggers for CommandPalette (Ctrl+K), RandomPicker, and AddMediaModal.
  *
  * @packageDocumentation
  */
 "use client"
 
 import { useEffect, useState } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { SignOutButton } from "@/components/auth/SignOutButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
-import { AddMediaModal } from "@/components/media/AddMediaModal"
-import { RandomPicker } from "@/components/media/RandomPicker"
+import type { MediaType } from "@/lib/supabase/database.types"
 import AddIcon from "@mui/icons-material/Add"
+import CasinoIcon from "@mui/icons-material/Casino"
 import NightlightIcon from "@mui/icons-material/Nightlight"
 import SearchIcon from "@mui/icons-material/Search"
 import MenuIcon from "@mui/icons-material/Menu"
 import CloseIcon from "@mui/icons-material/Close"
+
+const RandomPicker = dynamic(
+  () => import("@/components/media/RandomPicker").then((m) => m.RandomPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <button
+        type="button"
+        disabled
+        aria-label="Pick something to watch or read"
+        className="bg-surface/70 border-border text-muted flex h-8 w-8 items-center justify-center rounded-lg border shadow-2xs sm:w-auto sm:gap-1.5 sm:px-2.5"
+      >
+        <CasinoIcon sx={{ fontSize: 17 }} />
+        <span className="hidden text-xs font-medium xl:inline">Pick</span>
+      </button>
+    ),
+  }
+)
+
+const AddMediaModal = dynamic(
+  () => import("@/components/media/AddMediaModal").then((m) => m.AddMediaModal),
+  { ssr: false }
+)
+
+const CommandPalette = dynamic(
+  () => import("@/components/layout/CommandPalette").then((m) => m.CommandPalette),
+  { ssr: false }
+)
 
 const PRIMARY_NAV = [
   { href: "/movies", label: "Movies" },
@@ -41,12 +70,31 @@ export function TopNav() {
   const pathname = usePathname()
   const [openAtPath, setOpenAtPath] = useState<string | null>(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
+  const [addInitialOptions, setAddInitialOptions] = useState<{
+    query?: string
+    type?: MediaType
+  } | null>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const mobileOpen = openAtPath === pathname
 
   useEffect(() => {
-    const handleOpenAdd = () => setAddModalOpen(true)
+    const handleOpenAdd = (e: Event) => {
+      const detail = (e as CustomEvent<{ query?: string; type?: MediaType } | undefined>).detail
+      setAddInitialOptions(detail ?? null)
+      setAddModalOpen(true)
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        setPaletteOpen((prev) => !prev)
+      }
+    }
     window.addEventListener("open-add-media", handleOpenAdd)
-    return () => window.removeEventListener("open-add-media", handleOpenAdd)
+    window.addEventListener("keydown", handleKeyDown)
+    return () => {
+      window.removeEventListener("open-add-media", handleOpenAdd)
+      window.removeEventListener("keydown", handleKeyDown)
+    }
   }, [])
 
   useEffect(() => {
@@ -62,11 +110,12 @@ export function TopNav() {
 
   const openCommandPalette = () => {
     closeMobile()
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))
+    setPaletteOpen(true)
   }
 
   const openAddModal = () => {
     closeMobile()
+    setAddInitialOptions(null)
     setAddModalOpen(true)
   }
 
@@ -237,7 +286,16 @@ export function TopNav() {
         )}
       </header>
 
-      {addModalOpen && <AddMediaModal onClose={() => setAddModalOpen(false)} />}
+      {addModalOpen && (
+        <AddMediaModal
+          initialOptions={addInitialOptions}
+          onClose={() => {
+            setAddModalOpen(false)
+            setAddInitialOptions(null)
+          }}
+        />
+      )}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </>
   )
 }

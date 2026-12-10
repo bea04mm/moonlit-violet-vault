@@ -12,7 +12,7 @@
  */
 "use client"
 
-import { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { createPortal } from "react-dom"
 import { useRouter, usePathname } from "next/navigation"
 import Image from "next/image"
@@ -33,7 +33,6 @@ import StarIcon from "@mui/icons-material/Star"
 import { getAllMediaAction } from "@/lib/actions/mediaActions"
 import type { MediaItem, MediaType } from "@/lib/supabase/database.types"
 import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS, TYPE_COLORS } from "@/lib/constants"
-import { triggerAddMedia } from "@/components/media/AddMediaModal"
 import { useTheme } from "@/lib/mui/MuiProvider"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { Skeleton } from "@/components/ui/Skeleton"
@@ -124,80 +123,65 @@ function useAutoScroll(isSelected: boolean) {
   return ref
 }
 
-const emptySubscribe = () => () => { }
+const NAV_PATHS = [
+  "/",
+  "/movies",
+  "/series",
+  "/franchises",
+  "/books",
+  "/recipes",
+  "/import",
+  "/analytics",
+]
+
+let cachedVaultItems: MediaItem[] | null = null
 
 /**
- * Full-screen command palette dialog — opens on Ctrl+K and closes on Escape.
- * Fetches all vault items lazily on first open and caches them for the session.
+ * Full-screen command palette dialog — lazily mounted on Ctrl+K or Search click.
+ * Fetches all vault items once on first open and caches them for the session.
  */
-export function CommandPalette() {
-  const [isOpen, setIsOpen] = useState(false)
-  const [query, setQuery] = useState("")
-  const [activeType, setActiveType] = useState<MediaType | "all">("all")
-  const [items, setItems] = useState<MediaItem[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const isMounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  )
-  const { theme, toggleTheme } = useTheme()
-
-  /**
-   * The Next.js App Router navigator instance.
-   */
+export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter()
   const pathname = usePathname()
   const inputRef = useRef<HTMLInputElement>(null)
+  const { theme, toggleTheme } = useTheme()
 
-  const openPalette = useCallback(() => {
-    setIsOpen(true)
-    setQuery("")
-    setActiveType("all")
-    const navPaths = [
-      "/",
-      "/movies",
-      "/series",
-      "/franchises",
-      "/books",
-      "/recipes",
-      "/import",
-      "/analytics",
-    ]
-    const currentIndex = navPaths.indexOf(pathname)
-    setSelectedIndex(currentIndex !== -1 ? currentIndex : 0)
-    if (items.length === 0) {
-      setIsLoading(true)
-      getAllMediaAction()
-        .then(setItems)
-        .finally(() => setIsLoading(false))
+  const [query, setQuery] = useState("")
+  const [activeType, setActiveType] = useState<MediaType | "all">("all")
+  const [items, setItems] = useState<MediaItem[]>(() => cachedVaultItems ?? [])
+  const [isLoading, setIsLoading] = useState(() => cachedVaultItems === null)
+  const [selectedIndex, setSelectedIndex] = useState(() => {
+    const idx = NAV_PATHS.indexOf(pathname)
+    return idx !== -1 ? idx : 0
+  })
+
+  useEffect(() => {
+    if (cachedVaultItems !== null) return
+    let active = true
+    getAllMediaAction()
+      .then((data) => {
+        cachedVaultItems = data
+        if (active) setItems(data)
+      })
+      .finally(() => {
+        if (active) setIsLoading(false)
+      })
+    return () => {
+      active = false
     }
-  }, [items.length, pathname])
+  }, [])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault()
-        if (isOpen) {
-          setIsOpen(false)
-        } else {
-          openPalette()
-        }
-      } else if (e.key === "Escape" && isOpen) {
-        setIsOpen(false)
-      }
+      if (e.key === "Escape") onClose()
     }
     window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isOpen, openPalette])
-
-  useEffect(() => {
-    if (isOpen) {
-      const timer = setTimeout(() => inputRef.current?.focus(), 50)
-      return () => clearTimeout(timer)
+    const timer = setTimeout(() => inputRef.current?.focus(), 50)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+      clearTimeout(timer)
     }
-  }, [isOpen])
+  }, [onClose])
 
   const filteredItems = useMemo(() => {
     const normQuery = normalizeSearch(query)
@@ -372,7 +356,7 @@ export function CommandPalette() {
   }, [query, displayItems, theme])
 
   const handleNavigate = (path: string) => {
-    setIsOpen(false)
+    onClose()
     if (path === "#toggle-theme") {
       toggleTheme()
       return
@@ -394,12 +378,10 @@ export function CommandPalette() {
     }
   }
 
-  if (!isOpen || !isMounted) return null
-
   return createPortal(
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) setIsOpen(false)
+        if (e.target === e.currentTarget) onClose()
       }}
       className="animate-fade-in fixed inset-0 z-100 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4 dark:bg-black/75"
     >
@@ -414,7 +396,7 @@ export function CommandPalette() {
               <VaultTooltip label="Close (Esc)" placement="left">
                 <button
                   type="button"
-                  onClick={() => setIsOpen(false)}
+                  onClick={onClose}
                   className="text-muted hover:text-primary hover:bg-surface-elevated cursor-pointer rounded-md p-1 text-xs transition-colors"
                   aria-label="Close"
                 >
@@ -539,8 +521,12 @@ export function CommandPalette() {
               <button
                 type="button"
                 onClick={() => {
-                  setIsOpen(false)
-                  triggerAddMedia({ query, type: activeType !== "all" ? activeType : undefined })
+                  onClose()
+                  window.dispatchEvent(
+                    new CustomEvent("open-add-media", {
+                      detail: { query, type: activeType !== "all" ? activeType : undefined },
+                    })
+                  )
                 }}
                 className="bg-primary text-primary-fg cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold shadow-sm transition-opacity hover:opacity-90"
               >

@@ -6,6 +6,7 @@
 "use client"
 
 import { useState, useEffect, ViewTransition } from "react"
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import type { MediaItem, MediaStatus, ReadingSession } from "@/lib/supabase/database.types"
 import { Badge } from "@/components/ui/Badge"
@@ -20,9 +21,16 @@ import {
 import Link from "next/link"
 import { ProgressLogger } from "./ProgressLogger"
 import { DeleteButton } from "./DeleteButton"
-import { BookMatchFixer } from "./BookMatchFixer"
-import { TmdbMatchFixer } from "./TmdbMatchFixer"
 import { updateMediaProgress, refreshMovieMetadataAction } from "@/lib/actions/mediaActions"
+
+const BookMatchFixer = dynamic(
+  () => import("./BookMatchFixer").then((m) => m.BookMatchFixer),
+  { ssr: false }
+)
+const TmdbMatchFixer = dynamic(
+  () => import("./TmdbMatchFixer").then((m) => m.TmdbMatchFixer),
+  { ssr: false }
+)
 import FavoriteIcon from "@mui/icons-material/Favorite"
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder"
 import StarIcon from "@mui/icons-material/Star"

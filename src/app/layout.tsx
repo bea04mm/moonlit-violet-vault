@@ -5,8 +5,7 @@
  *  - Geist Mono (code/numbers)
  *  - Bricolage Grotesque (display/heading font, exposed as --font-display CSS var)
  *  - Caveat (handwritten accent font for curator notes, exposed as --font-handwriting)
- * Sets viewport metadata, injects the MUI dark/light themes, registers the ServiceWorker,
- * and mounts the global CommandPalette (Ctrl+K) at the very top level.
+ * Sets viewport metadata, injects the MUI dark/light themes, and registers the ServiceWorker.
  *
  * @packageDocumentation
  */
@@ -14,7 +13,6 @@ import type { Metadata } from "next"
 import { Geist, Geist_Mono, Bricolage_Grotesque, Caveat } from "next/font/google"
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter"
 import MuiProvider from "@/lib/mui/MuiProvider"
-import { CommandPalette } from "@/components/layout/CommandPalette"
 import { ServiceWorkerRegister } from "@/components/layout/ServiceWorkerRegister"
 import "./globals.css"
 
@@ -118,7 +116,6 @@ export default function RootLayout({
         <AppRouterCacheProvider>
           <MuiProvider>
             <ServiceWorkerRegister />
-            <CommandPalette />
             {children}
           </MuiProvider>
         </AppRouterCacheProvider>

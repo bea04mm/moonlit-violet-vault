@@ -22,6 +22,8 @@ import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { FormControl, Select, MenuItem, Autocomplete, TextField } from "@mui/material"
 import { DatePicker } from "@mui/x-date-pickers/DatePicker"
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import StarIcon from "@mui/icons-material/Star"
 import CheckIcon from "@mui/icons-material/Check"
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
@@ -453,32 +455,34 @@ export function ProgressLogger({
       </div>
 
       {/* Global: Dates */}
-      <div className="grid grid-cols-2 gap-3.5">
-        <div>
-          <label className="text-muted mb-1 block text-xs font-medium">Start date</label>
-          <DatePicker
-            value={startDate && dayjs(startDate).isValid() ? dayjs(startDate) : null}
-            onChange={(newValue) => {
-              const val = newValue && newValue.isValid() ? newValue.format("YYYY-MM-DD") : ""
-              setStartDate(val)
-              commitUpdate({ start_date: val ? new Date(val).toISOString() : null })
-            }}
-            slotProps={{ textField: { size: "small", fullWidth: true } }}
-          />
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <div className="grid grid-cols-2 gap-3.5">
+          <div>
+            <label className="text-muted mb-1 block text-xs font-medium">Start date</label>
+            <DatePicker
+              value={startDate && dayjs(startDate).isValid() ? dayjs(startDate) : null}
+              onChange={(newValue) => {
+                const val = newValue && newValue.isValid() ? newValue.format("YYYY-MM-DD") : ""
+                setStartDate(val)
+                commitUpdate({ start_date: val ? new Date(val).toISOString() : null })
+              }}
+              slotProps={{ textField: { size: "small", fullWidth: true } }}
+            />
+          </div>
+          <div>
+            <label className="text-muted mb-1 block text-xs font-medium">End date</label>
+            <DatePicker
+              value={endDate && dayjs(endDate).isValid() ? dayjs(endDate) : null}
+              onChange={(newValue) => {
+                const val = newValue && newValue.isValid() ? newValue.format("YYYY-MM-DD") : ""
+                setEndDate(val)
+                commitUpdate({ date_completed: val ? new Date(val).toISOString() : null })
+              }}
+              slotProps={{ textField: { size: "small", fullWidth: true } }}
+            />
+          </div>
         </div>
-        <div>
-          <label className="text-muted mb-1 block text-xs font-medium">End date</label>
-          <DatePicker
-            value={endDate && dayjs(endDate).isValid() ? dayjs(endDate) : null}
-            onChange={(newValue) => {
-              const val = newValue && newValue.isValid() ? newValue.format("YYYY-MM-DD") : ""
-              setEndDate(val)
-              commitUpdate({ date_completed: val ? new Date(val).toISOString() : null })
-            }}
-            slotProps={{ textField: { size: "small", fullWidth: true } }}
-          />
-        </div>
-      </div>
+      </LocalizationProvider>
 
       {/* Type-Specific Logging */}
       {/* Type-Specific: Book */}

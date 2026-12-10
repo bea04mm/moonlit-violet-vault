@@ -1,8 +1,9 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 /**
- * Wraps the application with Material UI's ThemeProvider, CssBaseline, LocalizationProvider, and ThemeContext.
+ * Wraps the application with Material UI's ThemeProvider and ThemeContext.
  * Manages light and dark theme mode, persisting the user's choice to localStorage.
- * Paper Craft Soft colors are the single consolidated default for badges and graphs.
+ * Date picker localization (`LocalizationProvider`) is scoped directly to `ProgressLogger`
+ * to keep `@mui/x-date-pickers` and `dayjs` out of the root bundle.
  *
  * @packageDocumentation
  */
@@ -11,8 +12,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { flushSync } from "react-dom"
 import { ThemeProvider } from "@mui/material/styles"
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { darkTheme, lightTheme } from "./theme"
 
 export type ThemeMode = "dark" | "light"
@@ -210,9 +209,7 @@ export default function MuiProvider({ children }: { children: React.ReactNode })
         getCategoryColor,
       }}
     >
-      <ThemeProvider theme={activeMuiTheme}>
-        <LocalizationProvider dateAdapter={AdapterDayjs}>{children}</LocalizationProvider>
-      </ThemeProvider>
+      <ThemeProvider theme={activeMuiTheme}>{children}</ThemeProvider>
     </ThemeContext.Provider>
   )
 }
