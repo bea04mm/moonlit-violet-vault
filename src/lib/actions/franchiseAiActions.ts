@@ -8,10 +8,11 @@
  */
 "use server"
 
+import { cache } from "react"
 import { revalidatePath } from "next/cache"
 import { GoogleGenerativeAI } from "@google/generative-ai"
 import { createClient } from "@/lib/supabase/server"
-import { getMediaRepository } from "@/lib/repositories/mediaRepository"
+import { getMediaRepository, LIST_COLUMNS } from "@/lib/repositories/mediaRepository"
 import { FranchiseItem, parseChecklistMarkdown } from "@/data/franchises/franchiseData"
 import type { MediaItem, MediaType, MediaStatus, SeasonData } from "@/lib/supabase/database.types"
 import { resolveFranchiseMediaType } from "@/lib/utils/franchiseTitle"
@@ -169,10 +170,7 @@ function mapRowToFranchiseSummary(d: any): FranchiseSummary {
   }
 }
 
-/**
- * Loads all franchises from Supabase.
- */
-export async function getAllFranchisesAction(): Promise<FranchiseSummary[]> {
+const fetchAllFranchisesCached = cache(async (): Promise<FranchiseSummary[]> => {
   try {
     const supabase = await createClient()
     const { data, error } = await (supabase as any)
@@ -187,12 +185,148 @@ export async function getAllFranchisesAction(): Promise<FranchiseSummary[]> {
     console.warn("[getAllFranchisesAction] Failed to load franchises:", err)
     return []
   }
+})
+
+/**
+ * Loads all franchises from Supabase (deduplicated per server request).
+ */
+export async function getAllFranchisesAction(): Promise<FranchiseSummary[]> {
+  return fetchAllFranchisesCached()
+}
+
+const FRANCHISE_VAULT_COLUMNS =
+  "id, type, title, status, cover_url, season_progress, runtime_minutes, episode_count, tmdb_id, google_books_id, total_pages"
+
+function buildVaultLookupMap(vaultItems: MediaItem[]): Map<string, MediaItem> {
+  const vaultMap = new Map<string, MediaItem>()
+  vaultItems.forEach((v) => {
+    const norm = normalizeTitle(v.title)
+    vaultMap.set(`${v.type}:${norm}`, v)
+    if (!vaultMap.has(norm)) vaultMap.set(norm, v)
+  })
+  return vaultMap
+}
+
+function mergeCatalogWithVault(
+  catalogItems: FranchiseItem[],
+  vaultMap: Map<string, MediaItem>
+): { items: FranchiseVaultItem[]; inVaultCount: number } {
+  let inVaultCount = 0
+
+  const items: FranchiseVaultItem[] = catalogItems.map((cat) => {
+    const norm = normalizeTitle(cat.title)
+    const vaultType = resolveFranchiseMediaType(cat.type)
+    const vaultMatch = vaultMap.get(`${vaultType}:${norm}`) || vaultMap.get(norm)
+    const seasonNum = extractSeasonNumber(cat.type)
+
+    if (vaultMatch) {
+      inVaultCount++
+      let isWatched = vaultMatch.status === "watched" || vaultMatch.status === "read"
+      let coverUrl = vaultMatch.cover_url || cat.coverUrl
+
+      if (vaultType === "series" && seasonNum && vaultMatch.season_progress) {
+        const sData = (vaultMatch.season_progress as Record<string, SeasonData>)[String(seasonNum)]
+        if (sData) {
+          isWatched = sData.total > 0 && sData.watched >= sData.total
+          if (sData.poster_path) {
+            coverUrl = `https://image.tmdb.org/t/p/w300${sData.poster_path}`
+          }
+        }
+      }
+
+      const computedRuntime =
+        vaultType === "series"
+          ? computeSeriesRuntime(
+              vaultMatch.season_progress as Record<string, SeasonData> | null,
+              vaultMatch.runtime_minutes,
+              vaultMatch.episode_count,
+              seasonNum,
+              cat.runtime
+            )
+          : vaultMatch.runtime_minutes || cat.runtime
+
+      return {
+        ...cat,
+        vaultId: vaultMatch.id,
+        vaultStatus: vaultMatch.status,
+        inVault: true,
+        watched: isWatched,
+        vaultType: vaultMatch.type,
+        coverUrl,
+        tmdbId: vaultMatch.tmdb_id || cat.tmdbId,
+        googleBooksId: vaultMatch.google_books_id || null,
+        totalPages: vaultMatch.total_pages || null,
+        seasonNumber: seasonNum,
+        runtime: computedRuntime,
+      }
+    }
+
+    return {
+      ...cat,
+      inVault: false,
+      watched: cat.watched,
+      vaultType,
+      seasonNumber: seasonNum,
+      coverUrl: cat.coverUrl || null,
+      tmdbId: cat.tmdbId || null,
+    }
+  })
+
+  return { items, inVaultCount }
+}
+
+/**
+ * Loads all franchises and vault items in 2 parallel queries (no N+1) for the Franchises hub.
+ */
+export async function getFranchisesHubData() {
+  try {
+    const [supabase, repo] = await Promise.all([createClient(), getMediaRepository()])
+    const [{ data, error }, allVaultItems] = await Promise.all([
+      (supabase as any)
+        .from("franchises")
+        .select("id, name, short_name, tagline, accent_color, items, created_at, updated_at")
+        .order("created_at", { ascending: false }),
+      repo.findAll({ columns: FRANCHISE_VAULT_COLUMNS }),
+    ])
+
+    if (error || !Array.isArray(data)) return []
+
+    const vaultMap = buildVaultLookupMap(allVaultItems)
+    const seenIds = new Set<string>()
+    const seenNames = new Set<string>()
+
+    return data
+      .filter((row: any) => {
+        const nameKey = String(row.name || "").trim().toLowerCase()
+        if (seenIds.has(row.id) || seenNames.has(nameKey)) return false
+        seenIds.add(row.id)
+        seenNames.add(nameKey)
+        return true
+      })
+      .map((row: any) => {
+        const summary = mapRowToFranchiseSummary(row)
+        const catalogItems: FranchiseItem[] = Array.isArray(row.items) ? row.items : []
+        const { items, inVaultCount } = mergeCatalogWithVault(catalogItems, vaultMap)
+        return {
+          ...summary,
+          totalCount: items.length,
+          inVaultCount,
+          watchedCount: items.filter((i) => i.watched).length,
+          totalMinutes: items.reduce((acc, i) => acc + (i.runtime || 0), 0),
+          sampleCovers: items
+            .filter((i) => Boolean(i.coverUrl))
+            .slice(0, 4)
+            .map((i) => i.coverUrl as string),
+        }
+      })
+  } catch (err) {
+    console.warn("[getFranchisesHubData] Failed:", err)
+    return []
+  }
 }
 
 /**
  * Loads franchise catalog for the given universe, merged with live vault items.
- * Each title reports whether it exists in the vault (`/movies` or `/series`),
- * its exact vault ID, and its live watched status.
  */
 export async function getFranchiseItemsWithVault(
   universe: string
@@ -203,11 +337,11 @@ export async function getFranchiseItemsWithVault(
   franchiseInfo?: FranchiseSummary
 }> {
   try {
-    const repo = await getMediaRepository()
-    const allVaultItems = await repo.findAll()
-
-    const supabase = await createClient()
-    const dbData = await loadFranchiseRow(supabase, universe)
+    const [repo, supabase] = await Promise.all([getMediaRepository(), createClient()])
+    const [allVaultItems, dbData] = await Promise.all([
+      repo.findAll({ columns: FRANCHISE_VAULT_COLUMNS }),
+      loadFranchiseRow(supabase, universe),
+    ])
 
     if (!dbData) {
       return { items: [], inVaultCount: 0, totalCount: 0 }
@@ -224,75 +358,8 @@ export async function getFranchiseItemsWithVault(
       accentColor: dbData.accent_color || "#8B6CE8",
     }
 
-    // Index vault items by type + normalized title (with title-only fallback)
-    const vaultMap = new Map<string, MediaItem>()
-    allVaultItems.forEach((v) => {
-      const norm = normalizeTitle(v.title)
-      vaultMap.set(`${v.type}:${norm}`, v)
-      if (!vaultMap.has(norm)) vaultMap.set(norm, v)
-    })
-
-    let inVaultCount = 0
-
-    const items: FranchiseVaultItem[] = catalogItems.map((cat) => {
-      const norm = normalizeTitle(cat.title)
-      const vaultType = resolveFranchiseMediaType(cat.type)
-      const vaultMatch = vaultMap.get(`${vaultType}:${norm}`) || vaultMap.get(norm)
-      const seasonNum = extractSeasonNumber(cat.type)
-
-      if (vaultMatch) {
-        inVaultCount++
-        let isWatched = vaultMatch.status === "watched" || vaultMatch.status === "read"
-        let coverUrl = vaultMatch.cover_url || cat.coverUrl
-
-        // If it's a TV series with seasons, determine watched status and season artwork specifically
-        if (vaultType === "series" && seasonNum && vaultMatch.season_progress) {
-          const sData = (vaultMatch.season_progress as Record<string, SeasonData>)[String(seasonNum)]
-          if (sData) {
-            isWatched = sData.total > 0 && sData.watched >= sData.total
-            if (sData.poster_path) {
-              coverUrl = `https://image.tmdb.org/t/p/w300${sData.poster_path}`
-            }
-          }
-        }
-
-        const computedRuntime =
-          vaultType === "series"
-            ? computeSeriesRuntime(
-                vaultMatch.season_progress as Record<string, SeasonData> | null,
-                vaultMatch.runtime_minutes,
-                vaultMatch.episode_count,
-                seasonNum,
-                cat.runtime
-              )
-            : vaultMatch.runtime_minutes || cat.runtime
-
-        return {
-          ...cat,
-          vaultId: vaultMatch.id,
-          vaultStatus: vaultMatch.status,
-          inVault: true,
-          watched: isWatched,
-          vaultType: vaultMatch.type,
-          coverUrl,
-          tmdbId: vaultMatch.tmdb_id || cat.tmdbId,
-          googleBooksId: vaultMatch.google_books_id || null,
-          totalPages: vaultMatch.total_pages || null,
-          seasonNumber: seasonNum,
-          runtime: computedRuntime,
-        }
-      }
-
-      return {
-        ...cat,
-        inVault: false,
-        watched: cat.watched,
-        vaultType,
-        seasonNumber: seasonNum,
-        coverUrl: cat.coverUrl || null,
-        tmdbId: cat.tmdbId || null,
-      }
-    })
+    const vaultMap = buildVaultLookupMap(allVaultItems)
+    const { items, inVaultCount } = mergeCatalogWithVault(catalogItems, vaultMap)
 
     return {
       items,
@@ -505,7 +572,7 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
 }> {
   try {
     const repo = await getMediaRepository()
-    const allVaultItems = await repo.findAll()
+    const allVaultItems = await repo.findAll({ columns: `${LIST_COLUMNS}, synopsis` })
     const supabase = await createClient()
 
     let catalogItems: FranchiseItem[] = []
@@ -874,7 +941,10 @@ export async function manuallyConnectFranchiseTmdbAction(params: {
         ingestion_source: "api_enrichment",
       })
     } else {
-      const all = await repo.findAll()
+      const all = await repo.findAll({
+        type: params.mediaType,
+        columns: `${LIST_COLUMNS}, synopsis, season_progress`,
+      })
       const norm = normalizeTitle(params.franchiseTitle)
       const existing = all.find(
         (i) => i.type === params.mediaType && normalizeTitle(i.title) === norm
@@ -1002,7 +1072,7 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
 }> {
   try {
     const repo = await getMediaRepository()
-    const existing = await repo.findAll()
+    const existing = await repo.findAll({ columns: LIST_COLUMNS })
 
     const existingMap = new Map<string, MediaItem>()
     const seenSeries = new Set<string>()

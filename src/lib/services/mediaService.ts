@@ -11,7 +11,12 @@
  * use server actions in `lib/actions/` as the boundary instead.
  */
 
-import { getMediaRepository, type MediaFilters } from "@/lib/repositories/mediaRepository"
+import { cache } from "react"
+import {
+  getMediaRepository,
+  LIST_COLUMNS,
+  type MediaFilters,
+} from "@/lib/repositories/mediaRepository"
 import type { MediaItem } from "@/lib/supabase/database.types"
 
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
@@ -107,36 +112,48 @@ export async function getMediaList(filters?: MediaFilters): Promise<MediaItem[]>
 }
 
 /**
- * Fetches a single media item by ID.
+ * Fetches a single media item by ID, deduplicated per server request via React `cache()`
+ * so `generateMetadata` and the page component share a single DB query.
  */
-export async function getMediaItem(id: string): Promise<MediaItem | null> {
-  /**
-   * The repository instance used for data access.
-   */
+export const getMediaItem = cache(async (id: string): Promise<MediaItem | null> => {
   const repo = await getMediaRepository()
   return repo.findById(id)
-}
+})
+
+const PROGRESS_COLUMNS = `${LIST_COLUMNS}, season_progress`
 
 /**
- * Fetches the most recently added items.
+ * Fetches all dashboard sections in parallel using a single repository client
+ * and narrow column projections to minimize payload size and latency.
  */
-export async function getRecentlyAdded(limit = 6): Promise<MediaItem[]> {
-  /**
-   * The repository instance used for data access.
-   */
+export async function getDashboardData() {
   const repo = await getMediaRepository()
-  return repo.findAll({ sortBy: "date_added", sortOrder: "desc", limit })
-}
+  const [summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems] =
+    await Promise.all([
+      repo.findAll({ columns: "type, status, title" }),
+      repo.findAll({
+        status: "watching",
+        sortBy: "date_added",
+        sortOrder: "desc",
+        columns: PROGRESS_COLUMNS,
+      }),
+      repo.findAll({
+        status: "reading",
+        sortBy: "date_added",
+        sortOrder: "desc",
+        columns: LIST_COLUMNS,
+      }),
+      repo.findAll({ type: "series", status: "watched", columns: PROGRESS_COLUMNS }),
+      repo.findAll({
+        isFavorite: true,
+        sortBy: "date_added",
+        sortOrder: "desc",
+        columns: LIST_COLUMNS,
+      }),
+      repo.findAll({ sortBy: "date_added", sortOrder: "desc", limit: 5, columns: LIST_COLUMNS }),
+    ])
 
-/**
- * Fetches the users favorite items.
- */
-export async function getFavorites(): Promise<MediaItem[]> {
-  /**
-   * The repository instance used for data access.
-   */
-  const repo = await getMediaRepository()
-  return repo.findAll({ isFavorite: true, sortBy: "date_added", sortOrder: "desc" })
+  return { summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems }
 }
 
 /**
@@ -191,15 +208,12 @@ function calculateSeriesWatchedMinutes(item: MediaItem): number {
  * Aggregates time invested, library distribution, and status breakdown
  * for rendering in AnalyticsCharts.
  */
+const ANALYTICS_COLUMNS =
+  "type, status, runtime_minutes, season_progress, episodes_seen, pages_read, reading_time_minutes"
+
 export async function getAnalyticsData(): Promise<AnalyticsData> {
-  /**
-   * The repository instance used for data access.
-   */
   const repo = await getMediaRepository()
-  /**
-   * Declaration for allItems.
-   */
-  const allItems = await repo.findAll()
+  const allItems = await repo.findAll({ columns: ANALYTICS_COLUMNS })
 
   /**
    * Declaration for moviesHours.
@@ -331,14 +345,8 @@ export interface VaultWrappedData {
  * Fetches and calculates stats for a given year Vault Wrapped.
  */
 export async function getVaultWrappedStats(year: number): Promise<VaultWrappedData> {
-  /**
-   * The repository instance used for data access.
-   */
   const repo = await getMediaRepository()
-  /**
-   * Complete list of all items fetched to calculate the Wrapped summary.
-   */
-  const allItems = await repo.findAll()
+  const allItems = await repo.findAll({ columns: PROGRESS_COLUMNS })
 
   // For the sake of the portfolio presentation, we summarize all "completed" items.
   // In a real app with strict date_read columns, we would filter by `year`.

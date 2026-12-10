@@ -8,6 +8,7 @@ import { Suspense } from "react"
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import { getMediaList } from "@/lib/services/mediaService"
+import { LIST_COLUMNS } from "@/lib/repositories/mediaRepository"
 import { TabbedDashboard, TabbedDashboardLoading } from "@/components/media/TabbedDashboard"
 
 /**
@@ -29,6 +30,7 @@ async function SeriesList() {
     type: "series",
     sortBy: "date_added",
     sortOrder: "desc",
+    columns: `${LIST_COLUMNS}, season_progress`,
   })
   return (
     <TabbedDashboard

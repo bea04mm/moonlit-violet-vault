@@ -51,14 +51,15 @@ export async function generateMetadata({ params }: FranchisePageProps): Promise<
  * @param props - Loader properties with franchise ID
  */
 async function FranchiseDetailLoader({ id }: { id: string }) {
-  const allFranchises = await getAllFranchisesAction()
+  const [allFranchises, franchiseData] = await Promise.all([
+    getAllFranchisesAction(),
+    getFranchiseItemsWithVault(id),
+  ])
   const targetFranchise = allFranchises.find((f) => f.id === id)
 
   if (!targetFranchise) {
     notFound()
   }
-
-  const franchiseData = await getFranchiseItemsWithVault(targetFranchise.id)
 
   return (
     <ViewTransition enter="vault-content" default="none">

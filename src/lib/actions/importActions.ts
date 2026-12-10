@@ -11,7 +11,7 @@
  */
 "use server"
 
-import { getMediaRepository } from "@/lib/repositories/mediaRepository"
+import { getMediaRepository, LIST_COLUMNS } from "@/lib/repositories/mediaRepository"
 import type { MediaItem } from "@/lib/supabase/database.types"
 import { revalidatePath } from "next/cache"
 import {
@@ -352,7 +352,7 @@ export async function findDuplicateGroupsAction(): Promise<{
 }> {
   try {
     const repo = await getMediaRepository()
-    const all = await repo.findAll()
+    const all = await repo.findAll({ columns: LIST_COLUMNS })
 
     const byKey = new Map<string, MediaItem[]>()
     for (const item of all) {
