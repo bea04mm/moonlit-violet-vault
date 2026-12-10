@@ -33,13 +33,13 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 | [**Smart Match Fixer**](src/components/media/TmdbMatchFixer.tsx)      | Re-match movies, series, and books via TMDB (including direct TMDB URLs, Movie↔Series switching & "keep both" mode) or Google Books + OpenLibrary ([`BookMatchFixer`](src/components/media/BookMatchFixer.tsx)) |
 | [**Magic AI Scanner**](src/lib/actions/ocrActions.ts)                 | Upload media covers or spine photos → multi-model Gemini OCR extracts titles automatically                                                                                                           |
 | [**Favorites Carousel**](src/components/media/FavoritesCarousel.tsx)  | Highlight your favorite items in a centered horizontal swipeable carousel                                                                                                                            |
-| [**Progressive Web App**](public/manifest.json)                       | Install natively on iOS, Android, and Desktop with offline support ([`sw.js`](public/sw.js))                                                                                                         |
-| [**Collapsible Sidebar**](src/components/layout/TopNav.tsx)           | Sticky desktop rail (expandable/collapsible with portal tooltips) and slide-over mobile drawer                                                                                                       |
+| [**Progressive Web App**](public/manifest.json)                       | Install natively on iOS, Android, and Desktop with Navigation Preload, Cache-First immutable static assets & offline fallback ([`sw.js`](public/sw.js))                                             |
+| [**Sticky Top Navigation**](src/components/layout/TopNav.tsx)         | Responsive header bar and mobile drawer with lazy-loaded Command Palette, Random Picker, and Add Media modal                                                                                         |
 | [**Command Palette**](src/components/layout/CommandPalette.tsx)       | Press `Ctrl+K` for typo-tolerant, accent-aware global search (relevance ranked) and quick navigation                                                                                                 |
 | [**Clean Tag & Genre Filtering**](src/components/media/TabbedDashboard.tsx) | Collapsible tag bar aggregating both custom tags and official genres without clutter                                                                                                           |
-| [**Grid & List Views**](src/components/media/MediaGrid.tsx)           | Cookie + localStorage-persisted shelf/list layouts with matching Suspense skeletons ([`Skeleton`](src/components/ui/Skeleton.tsx))                                                                   |
+| [**Grid & List Views**](src/components/media/MediaGrid.tsx)           | Cookie + localStorage-persisted shelf/list layouts with instant optimistic updates, `content-visibility: auto`, mobile-sized posters & matching Suspense skeletons ([`Skeleton`](src/components/ui/Skeleton.tsx)) |
 | [**Dual Theme Aesthetic**](src/components/layout/ThemeToggle.tsx)     | Moonlit Violet Dark Craft mode & Warm Paper Craft Light mode with seamless theme toggling                                                                                                            |
-| [**Private Vault**](src/proxy.ts)                                     | Google OAuth + email whitelist — only you can enter                                                                                                                                                  |
+| [**Private Vault**](src/proxy.ts)                                     | Google OAuth + local JWT verification (`getClaims()`) & email whitelist — only you can enter                                                                                                         |
 
 ---
 
@@ -207,7 +207,7 @@ moonlit-violet-vault/
 │   │   ├── <a href="src/lib/supabase/">supabase/</a>            # Supabase clients (<a href="src/lib/supabase/server.ts">server.ts</a>, <a href="src/lib/supabase/client.ts">client.ts</a>) &amp; <a href="src/lib/supabase/database.types.ts">database.types.ts</a>
 │   │   └── <a href="src/lib/utils/formatters.ts">utils/</a>               # <a href="src/lib/utils/formatters.ts">formatters.ts</a>
 │   └── <a href="src/proxy.ts">proxy.ts</a>                 # Auth + email whitelist enforcement
-├── <a href="supabase/migrations/">supabase/migrations/</a>         # SQL schemas (<a href="supabase/migrations/001_initial_schema.sql">001_initial_schema</a> through <a href="supabase/migrations/011_seed_default_franchises.sql">011_seed_default_franchises</a>)
+├── <a href="supabase/migrations/">supabase/migrations/</a>         # SQL schemas (<a href="supabase/migrations/001_initial_schema.sql">001_initial_schema</a> through <a href="supabase/migrations/012_preserve_updated_at_on_sync.sql">012_preserve_updated_at_on_sync</a>)
 └── docs/                        # Generated TypeDoc site (<a href="typedoc.json">typedoc.json</a>)
 </pre>
 
@@ -217,7 +217,7 @@ moonlit-violet-vault/
 
 The Vault automatically keeps media metadata fresh:
 
-- **Automated Series & Movie Sync**: [`/api/cron/sync-series`](src/app/api/cron/sync-series/route.ts) periodically refreshes TV air dates, next episodes, season progress, and movie director credits via TMDB.
+- **Automated Series & Movie Sync**: [`/api/cron/sync-series`](src/app/api/cron/sync-series/route.ts) periodically refreshes TV air dates, next episodes, season progress, and movie director credits via TMDB while preserving `updated_at` so user watch/read order stays intact.
 - **Client Heartbeat Trigger**: [`AutoSyncTrigger`](src/components/layout/AutoSyncTrigger.tsx) fires a low-overhead background ping a few seconds after initial vault load (throttled to once every 12 hours via `localStorage`).
 - **On-Demand Single Refresh**: Refresh individual movies or series directly from their detail pages at any time.
 
@@ -295,6 +295,10 @@ Custom Franchises & Sagas Schema: creates the `franchises` table for storing use
 ### [`011_seed_default_franchises.sql`](supabase/migrations/011_seed_default_franchises.sql)
 
 Seeds default franchise checklists into the `franchises` table.
+
+### [`012_preserve_updated_at_on_sync.sql`](supabase/migrations/012_preserve_updated_at_on_sync.sql)
+
+Updates `update_updated_at_column()` so background TMDB syncs that update `last_synced_at` and explicitly pass the existing `updated_at` preserve user interaction order on the In Progress shelf.
 
 ---
 

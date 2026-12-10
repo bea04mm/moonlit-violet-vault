@@ -36,14 +36,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
+function isSyncStale(lastSyncedAt: string | null): boolean {
+  return !lastSyncedAt || Date.now() - new Date(lastSyncedAt).getTime() > 24 * 60 * 60 * 1000
+}
+
 /**
  * Renders the Series detail page by fetching the item and displaying it using the MediaDetail component.
  */
 export default async function SeriesDetailPage({ params }: PageProps) {
   const { id } = await params
-  /**
-   * The media item fetched by its unique identifier.
-   */
   const item = await getMediaItem(id)
 
   if (!item || item.type !== "series") {
@@ -51,15 +52,10 @@ export default async function SeriesDetailPage({ params }: PageProps) {
   }
 
   // Auto-refresh episode/season data from TMDB if older than 24 hours
-  if (item.tmdb_id) {
-    const isOutdated =
-      !item.last_synced_at ||
-      Date.now() - new Date(item.last_synced_at).getTime() > 24 * 60 * 60 * 1000
-    if (isOutdated) {
-      syncSeriesSeasons(item.id, item.tmdb_id).catch((err) =>
-        console.warn(`[SeriesDetailPage] Auto-sync background failed for ${item.title}:`, err)
-      )
-    }
+  if (item.tmdb_id && isSyncStale(item.last_synced_at)) {
+    syncSeriesSeasons(item.id, item.tmdb_id).catch((err) =>
+      console.warn(`[SeriesDetailPage] Auto-sync background failed for ${item.title}:`, err)
+    )
   }
 
   return <MediaDetail item={item} />

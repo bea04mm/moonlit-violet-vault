@@ -96,20 +96,27 @@ export function DailySuggestions({
   )
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as CachedPicks
-        if (parsed.date === today && Array.isArray(parsed.items) && parsed.items.length > 0) {
-          setItems(parsed.items)
-          setIsLoading(false)
-          return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw) as CachedPicks
+          if (parsed.date === today && Array.isArray(parsed.items) && parsed.items.length > 0) {
+            setItems(parsed.items)
+            setIsLoading(false)
+            return
+          }
         }
+      } catch {
+        // ignore invalid cache
       }
-    } catch {
-      // ignore invalid cache
+      void fetchPicks()
+    })
+    return () => {
+      cancelled = true
     }
-    fetchPicks()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today])
 

@@ -6,7 +6,7 @@
  */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import CloseIcon from "@mui/icons-material/Close"
 import MovieIcon from "@mui/icons-material/Movie"
 import EditIcon from "@mui/icons-material/Edit"
@@ -64,41 +64,38 @@ export function FranchiseItemEditorModal({
   availableEras,
   accentColor = "#8B6CE8",
 }: FranchiseItemEditorModalProps) {
+  if (!isOpen) return null
+  const formKey = existingItem ? `${existingItem.title}-${existingItem.era}` : "new"
+  return (
+    <FranchiseItemEditorForm
+      key={formKey}
+      onClose={onClose}
+      onSave={onSave}
+      existingItem={existingItem}
+      availableEras={availableEras}
+      accentColor={accentColor}
+    />
+  )
+}
+
+function FranchiseItemEditorForm({
+  onClose,
+  onSave,
+  existingItem,
+  availableEras,
+  accentColor = "#8B6CE8",
+}: Omit<FranchiseItemEditorModalProps, "isOpen">) {
   const isEditing = Boolean(existingItem)
-
-  const [title, setTitle] = useState("")
-  const [releaseDate, setReleaseDate] = useState("")
-  const [year, setYear] = useState<number>(2026)
-  const [type, setType] = useState("Film")
-  const [era, setEra] = useState("")
-  const [customEra, setCustomEra] = useState("")
-  const [runtime, setRuntime] = useState<number>(120)
-  const [isSaving, setIsSaving] = useState(false)
-
-  // Filter out "all" from availableEras
   const validEras = availableEras.filter((e) => e !== "all")
 
-  useEffect(() => {
-    if (existingItem) {
-      setTitle(existingItem.title || "")
-      setReleaseDate(existingItem.releaseDate || "")
-      setYear(existingItem.year || 2026)
-      setType(existingItem.type || "Film")
-      setEra(existingItem.era || validEras[0] || "Mainline Canon")
-      setCustomEra("")
-      setRuntime(existingItem.runtime || 120)
-    } else {
-      setTitle("")
-      setReleaseDate("")
-      setYear(new Date().getFullYear())
-      setType("Film")
-      setEra(validEras[0] || "Mainline Canon")
-      setCustomEra("")
-      setRuntime(120)
-    }
-  }, [existingItem, isOpen])
-
-  if (!isOpen) return null
+  const [title, setTitle] = useState(existingItem?.title || "")
+  const [releaseDate, setReleaseDate] = useState(existingItem?.releaseDate || "")
+  const [year, setYear] = useState<number>(() => existingItem?.year || new Date().getFullYear())
+  const [type, setType] = useState(existingItem?.type || "Film")
+  const [era, setEra] = useState(existingItem?.era || validEras[0] || "Mainline Canon")
+  const [customEra, setCustomEra] = useState("")
+  const [runtime, setRuntime] = useState<number>(existingItem?.runtime || 120)
+  const [isSaving, setIsSaving] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

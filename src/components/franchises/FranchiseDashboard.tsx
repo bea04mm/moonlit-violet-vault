@@ -8,6 +8,7 @@
 "use client"
 
 import { useState, useMemo, useTransition, useEffect } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FranchiseItem, parseChecklistMarkdown } from "@/data/franchises/franchiseData"
@@ -29,9 +30,24 @@ import {
   TmdbSearchResultItem,
   FranchiseSummary,
 } from "@/lib/actions/franchiseAiActions"
-import { AddFranchiseModal } from "@/components/franchises/AddFranchiseModal"
-import { FranchiseItemEditorModal } from "@/components/franchises/FranchiseItemEditorModal"
-import { DiscoverFranchiseTitlesModal } from "@/components/franchises/DiscoverFranchiseTitlesModal"
+const AddFranchiseModal = dynamic(
+  () => import("@/components/franchises/AddFranchiseModal").then((m) => m.AddFranchiseModal),
+  { ssr: false }
+)
+const FranchiseItemEditorModal = dynamic(
+  () =>
+    import("@/components/franchises/FranchiseItemEditorModal").then(
+      (m) => m.FranchiseItemEditorModal
+    ),
+  { ssr: false }
+)
+const DiscoverFranchiseTitlesModal = dynamic(
+  () =>
+    import("@/components/franchises/DiscoverFranchiseTitlesModal").then(
+      (m) => m.DiscoverFranchiseTitlesModal
+    ),
+  { ssr: false }
+)
 import type { MediaType } from "@/lib/supabase/database.types"
 import { toast } from "sonner"
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth"
@@ -1481,7 +1497,7 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
   const [mediaType, setMediaType] = useState<MediaType>(item.vaultType)
   const [seasonNumber, setSeasonNumber] = useState<number | undefined>(initialSeason)
   const [results, setResults] = useState<TmdbSearchResultItem[]>([])
-  const [isSearching, setIsSearching] = useState(false)
+  const [isSearching, setIsSearching] = useState(() => Boolean(initialTitle.trim()))
   const [isConnecting, setIsConnecting] = useState(false)
   const [isDisconnecting, setIsDisconnecting] = useState(false)
 
@@ -1499,9 +1515,22 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
   }
 
   useEffect(() => {
-    handleSearch()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (!initialTitle.trim()) return
+    let active = true
+    searchTmdbForLinking(initialTitle, item.vaultType)
+      .then((res) => {
+        if (active) setResults(res)
+      })
+      .catch(() => {
+        if (active) toast.error("Failed to query TMDB")
+      })
+      .finally(() => {
+        if (active) setIsSearching(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [initialTitle, item.vaultType])
 
   const handleConnect = async (selected: TmdbSearchResultItem) => {
     setIsConnecting(true)
@@ -1532,8 +1561,8 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
       } else {
         toast.error(res.message)
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to connect item")
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to connect item")
     } finally {
       setIsConnecting(false)
     }
@@ -1551,8 +1580,8 @@ function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLinkerModal
       } else {
         toast.error(res.message)
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to disconnect")
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to disconnect")
     } finally {
       setIsDisconnecting(false)
     }

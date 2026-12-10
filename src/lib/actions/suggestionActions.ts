@@ -56,7 +56,7 @@ async function fetchFallbackMediaPicks(
 
   if (moviesRes?.ok) {
     const data = await moviesRes.json()
-    let results = [...(data?.results || [])]
+    const results = [...(data?.results || [])]
     const pickedMovies: DailySuggestion[] = []
     const collectMovies = (list: typeof results) => {
       for (const m of list) {
