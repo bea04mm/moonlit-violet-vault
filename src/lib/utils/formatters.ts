@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import type { MediaItem, MediaStatus, SeasonData } from "@/lib/supabase/database.types"
 
 /**
  * Formats a user rating (0–5) as a display string without unnecessary trailing zeros.
@@ -73,7 +74,44 @@ export function formatSynopsis(text: string | null | undefined): string {
     .trim()
 }
 
-import type { MediaItem } from "@/lib/supabase/database.types"
+/**
+ * Computes total watched episodes and resolved series status from `season_progress`,
+ * marking a series `"watched"` once all aired regular episodes (excluding Specials `"0"`) are watched.
+ */
+export function computeSeriesProgress(
+  seasonProgress: Record<string, SeasonData>,
+  currentStatus: MediaStatus,
+  episodeCount?: number | null
+): { episodesSeen: number; status: MediaStatus } {
+  const today = new Date().toISOString().slice(0, 10)
+  let episodesSeen = 0
+  let airedSeen = 0
+  let airedTotal = 0
+
+  for (const [sNum, sData] of Object.entries(seasonProgress)) {
+    episodesSeen += sData.watched
+    if (sNum === "0" || !sData.episodes) continue
+    for (const ep of Object.values(sData.episodes)) {
+      if (!ep.air_date || ep.air_date <= today) {
+        airedTotal++
+        if (ep.watched) airedSeen++
+      }
+    }
+  }
+
+  let status: MediaStatus = currentStatus
+  if (airedTotal > 0) {
+    status = airedSeen >= airedTotal ? "watched" : episodesSeen > 0 ? "watching" : "want_to_watch"
+  } else if (episodeCount && episodesSeen >= episodeCount) {
+    status = "watched"
+  } else if (episodesSeen > 0) {
+    status = "watching"
+  } else {
+    status = "want_to_watch"
+  }
+
+  return { episodesSeen, status }
+}
 
 /**
  * Returns true if a series has at least one aired regular episode (excluding Specials "0")

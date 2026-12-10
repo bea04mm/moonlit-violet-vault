@@ -789,7 +789,11 @@ export async function syncSeriesSeasons(
 
   const { allAiredWatched } = await applySeasonProgress(newSeasonProgress, {})
   const nextStatus =
-    currentItem.status === "watched" && !allAiredWatched ? "watching" : currentItem.status
+    currentItem.status === "watched" && !allAiredWatched
+      ? "watching"
+      : currentItem.status === "watching" && allAiredWatched
+        ? "watched"
+        : currentItem.status
 
   await repo.update(id, {
     episode_count: newEpisodeCount,

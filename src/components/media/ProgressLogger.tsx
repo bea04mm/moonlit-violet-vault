@@ -17,6 +17,7 @@ import { useState, useEffect } from "react"
 import type { MediaItem, MediaStatus, SeasonData, EpisodeData } from "@/lib/supabase/database.types"
 import { getAllVaultTagsAction, updateMediaProgress } from "@/lib/actions/mediaActions"
 import { STATUS_LABELS } from "@/lib/constants"
+import { computeSeriesProgress } from "@/lib/utils/formatters"
 import { ReadingTimer } from "./ReadingTimer"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
@@ -130,30 +131,11 @@ export function ProgressLogger({
   const commitSeasonProgress = (newSeasonProgress: Record<string, SeasonData>) => {
     setSeasonProgress(newSeasonProgress)
 
-    const today = new Date().toISOString().slice(0, 10)
-    let finalEpisodesSeen = 0
-    let airedSeen = 0
-    let airedTotal = 0
-
-    for (const [sNum, sData] of Object.entries(newSeasonProgress)) {
-      finalEpisodesSeen += sData.watched
-      if (sNum === "0" || !sData.episodes) continue
-      for (const ep of Object.values(sData.episodes)) {
-        if (!ep.air_date || ep.air_date <= today) {
-          airedTotal++
-          if (ep.watched) airedSeen++
-        }
-      }
-    }
-
-    let newStatus: MediaStatus = status
-    if (airedTotal > 0 && airedSeen >= airedTotal) {
-      newStatus = "watched"
-    } else if (finalEpisodesSeen > 0) {
-      newStatus = "watching"
-    } else {
-      newStatus = "want_to_watch"
-    }
+    const { episodesSeen: finalEpisodesSeen, status: newStatus } = computeSeriesProgress(
+      newSeasonProgress,
+      status,
+      episodeCount
+    )
     if (newStatus !== status) {
       updateStatus(newStatus)
     }

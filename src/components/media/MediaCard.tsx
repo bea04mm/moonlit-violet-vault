@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation"
 import type { MediaItem } from "@/lib/supabase/database.types"
 import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS } from "@/lib/constants"
 import {
+  computeSeriesProgress,
   formatRating,
   getCoverPlaceholder,
   getOptimizedCoverUrl,
@@ -52,24 +53,30 @@ function getNextEpisodeInfo(item: MediaItem) {
     (item.status === "watching" || item.status === "watched") &&
     item.season_progress
   ) {
+    const today = new Date().toISOString().slice(0, 10)
     const sortedSeasons = Object.keys(item.season_progress)
       .filter((s) => s !== "0")
       .sort((a, b) => parseInt(a) - parseInt(b))
 
     for (const s of sortedSeasons) {
       const data = item.season_progress[s]
-      if (data.watched < data.total) {
-        currentS = s
-        seasonLeft = data.total - data.watched
-        if (data.episodes) {
-          const nextEpKey = Object.keys(data.episodes)
-            .sort((a, b) => Number(a) - Number(b))
-            .find((k) => !data.episodes?.[k]?.watched)
-          currentE = nextEpKey ? Number(nextEpKey) : data.watched + 1
-          currentEpTitle = data.episodes[String(currentE)]?.title || ""
-        } else {
-          currentE = data.watched + 1
+      const epEntries = data.episodes ? Object.entries(data.episodes) : []
+      if (epEntries.length > 0) {
+        const unwatchedAired = epEntries
+          .filter(([, ep]) => !ep.watched && (!ep.air_date || ep.air_date <= today))
+          .sort(([a], [b]) => Number(a) - Number(b))
+        if (unwatchedAired.length > 0) {
+          const [epKey, ep] = unwatchedAired[0]
+          currentS = s
+          currentE = Number(epKey)
+          seasonLeft = unwatchedAired.length
+          currentEpTitle = ep.title || ""
+          break
         }
+      } else if (data.watched < data.total) {
+        currentS = s
+        currentE = data.watched + 1
+        seasonLeft = data.total - data.watched
         break
       }
     }
@@ -161,19 +168,14 @@ export const MediaCard = memo(function MediaCard({
   const hasRating = optimisticItem.user_rating !== null && optimisticItem.user_rating !== undefined
 
   const { currentS, currentE, seasonLeft, currentEpTitle } = getNextEpisodeInfo(optimisticItem)
+  const canQuickTick = isWatchingSeries && (Boolean(currentS) || !optimisticItem.season_progress)
   const creator = optimisticItem.author ?? optimisticItem.director
   const metaSummary = getMetaSummary(optimisticItem)
 
   const handleQuickAddEpisode = (e?: React.SyntheticEvent | Event) => {
     e?.preventDefault()
     e?.stopPropagation()
-    if (isUpdating) return
-
-    const newCount = optimisticItem.episodes_seen + 1
-    let newStatus = optimisticItem.status
-    if (optimisticItem.episode_count && newCount >= optimisticItem.episode_count) {
-      newStatus = "watched"
-    }
+    if (isUpdating || !canQuickTick) return
 
     const newSeasonProgress = optimisticItem.season_progress
       ? { ...optimisticItem.season_progress }
@@ -198,6 +200,21 @@ export const MediaCard = memo(function MediaCard({
         }
       }
     }
+
+    const { episodesSeen: newCount, status: newStatus } = newSeasonProgress
+      ? computeSeriesProgress(
+          newSeasonProgress,
+          optimisticItem.status,
+          optimisticItem.episode_count
+        )
+      : {
+          episodesSeen: optimisticItem.episodes_seen + 1,
+          status:
+            optimisticItem.episode_count &&
+            optimisticItem.episodes_seen + 1 >= optimisticItem.episode_count
+              ? ("watched" as const)
+              : optimisticItem.status,
+        }
 
     setIsUpdating(true)
     const nowIso = new Date().toISOString()
@@ -284,8 +301,8 @@ export const MediaCard = memo(function MediaCard({
         ? Math.min(100, Math.round(((item.pages_read || 0) / item.total_pages) * 100))
         : null
     const seriesPct =
-      item.type === "series" && item.episode_count
-        ? Math.min(100, Math.round(((item.episodes_seen || 0) / item.episode_count) * 100))
+      optimisticItem.type === "series" && optimisticItem.episode_count
+        ? Math.min(100, Math.round(((optimisticItem.episodes_seen || 0) / optimisticItem.episode_count) * 100))
         : null
     const progressPct = bookPct ?? seriesPct
 
@@ -339,7 +356,7 @@ export const MediaCard = memo(function MediaCard({
           </div>
         </Link>
 
-        {isWatchingSeries ? (
+        {canQuickTick ? (
           <VaultTooltip
             label={currentS ? "Mark next episode watched" : "Log +1 episode"}
             enabled={!isUpdating}
@@ -438,7 +455,7 @@ export const MediaCard = memo(function MediaCard({
               </VaultTooltip>
             )}
 
-            {isWatchingSeries && !currentS && (
+            {canQuickTick && !currentS && (
               <button
                 type="button"
                 onClick={handleQuickAddEpisode}
@@ -542,7 +559,7 @@ export const MediaCard = memo(function MediaCard({
             )}
 
           {/* Overlaid Watching Quick-Tick Bar inside 2:3 bounds so shelf cards stay identical height */}
-          {isWatchingSeries && !isDashboard && (
+          {canQuickTick && !isDashboard && (
             <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-linear-to-t from-black/85 via-black/55 to-transparent px-2.5 pt-6 pb-2.5">
               <div className="min-w-0 text-white">
                 <p className="font-mono text-[11px] font-semibold">
