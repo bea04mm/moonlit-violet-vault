@@ -8,12 +8,7 @@ export const dynamic = "force-dynamic"
 import { Suspense, ViewTransition } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import {
-  computeVaultStats,
-  getMediaList,
-  getRecentlyAdded,
-  getFavorites,
-} from "@/lib/services/mediaService"
+import { computeVaultStats, getDashboardData } from "@/lib/services/mediaService"
 import { MediaGrid } from "@/components/media/MediaGrid"
 import { MediaCard } from "@/components/media/MediaCard"
 import { MediaCardSkeleton, Skeleton } from "@/components/ui/Skeleton"
@@ -139,15 +134,8 @@ function DashboardSkeleton() {
  * Async content component that loads active queue, favorites, recent items, and totals.
  */
 async function DashboardContent() {
-  const [summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems] =
-    await Promise.all([
-      getMediaList({ columns: "type, status, title" }),
-      getMediaList({ status: "watching", sortBy: "date_added", sortOrder: "desc" }),
-      getMediaList({ status: "reading", sortBy: "date_added", sortOrder: "desc" }),
-      getMediaList({ type: "series", status: "watched" }),
-      getFavorites(),
-      getRecentlyAdded(5),
-    ])
+  const { summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems } =
+    await getDashboardData()
 
   const stats = computeVaultStats(summaryRows)
   const existingTitles = summaryRows.map((i) => i.title)
@@ -156,7 +144,7 @@ async function DashboardContent() {
   const newlyAiredWatching = watchedSeries.filter((i) => hasAiredUnwatchedEpisode(i))
 
   const inProgressItems = [...watchingItems, ...newlyAiredWatching, ...readingItems]
-    .sort((a, b) => getLastModifiedTime(b) - getLastModifiedTime(a))
+    .sort((a, b) => getLastModifiedTime(b) - getLastModifiedTime(a) || a.id.localeCompare(b.id))
     .slice(0, 6)
 
   return (

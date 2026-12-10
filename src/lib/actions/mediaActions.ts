@@ -649,9 +649,6 @@ export async function createManualRecipe(formData: FormData): Promise<string> {
  * @param updates - Partial fields to overwrite (undefined values are stripped).
  */
 export async function updateMediaProgress(id: string, updates: Partial<MediaItem>): Promise<void> {
-  /**
-   * The repository instance used to fetch and update the media item.
-   */
   const repo = await getMediaRepository()
 
   // Clean up unknown undefined values
@@ -660,28 +657,22 @@ export async function updateMediaProgress(id: string, updates: Partial<MediaItem
     Object.entries(updates).filter(([_, v]) => v !== undefined)
   )
 
-  /**
-   * The current media item state before updates are applied.
-   */
-  const currentItem = await repo.findById(id)
+  const needsStartDate =
+    (cleanedUpdates.status === "reading" || cleanedUpdates.status === "watching") &&
+    !cleanedUpdates.start_date
+  const needsCompletedDate =
+    (cleanedUpdates.status === "read" || cleanedUpdates.status === "watched") &&
+    !cleanedUpdates.date_completed
 
-  if (currentItem) {
-    // Auto-fill start date
-    if (
-      (cleanedUpdates.status === "reading" || cleanedUpdates.status === "watching") &&
-      !currentItem.start_date &&
-      !cleanedUpdates.start_date
-    ) {
-      cleanedUpdates.start_date = new Date().toISOString()
-    }
-
-    // Auto-fill completed date
-    if (
-      (cleanedUpdates.status === "read" || cleanedUpdates.status === "watched") &&
-      !currentItem.date_completed &&
-      !cleanedUpdates.date_completed
-    ) {
-      cleanedUpdates.date_completed = new Date().toISOString()
+  if (needsStartDate || needsCompletedDate) {
+    const currentItem = await repo.findById(id)
+    if (currentItem) {
+      if (needsStartDate && !currentItem.start_date) {
+        cleanedUpdates.start_date = new Date().toISOString()
+      }
+      if (needsCompletedDate && !currentItem.date_completed) {
+        cleanedUpdates.date_completed = new Date().toISOString()
+      }
     }
   }
 
@@ -799,8 +790,6 @@ export async function syncSeriesSeasons(
   const { allAiredWatched } = await applySeasonProgress(newSeasonProgress, {})
   const nextStatus =
     currentItem.status === "watched" && !allAiredWatched ? "watching" : currentItem.status
-  const changed =
-    nextStatus !== currentItem.status || newEpisodeCount !== currentItem.episode_count
 
   await repo.update(id, {
     episode_count: newEpisodeCount,
@@ -811,7 +800,7 @@ export async function syncSeriesSeasons(
     runtime_minutes: newRuntimeMinutes,
     status: nextStatus,
     last_synced_at: new Date().toISOString(),
-    ...(changed ? {} : { updated_at: currentItem.updated_at }),
+    updated_at: currentItem.updated_at,
   })
 
   if (!options?.skipRevalidate) {
@@ -833,7 +822,7 @@ export async function syncAllSeriesAction(force = false): Promise<{
   try {
     const repo = await getMediaRepository()
     const series = await repo.findByType("series", {
-      columns: "id, title, tmdb_id, tmdb_status, last_synced_at, cover_url, synopsis",
+      columns: "id, title, tmdb_id, tmdb_status, last_synced_at, updated_at, cover_url, synopsis",
     })
     let syncedCount = 0
     const now = new Date()
@@ -858,6 +847,8 @@ export async function syncAllSeriesAction(force = false): Promise<{
                     ? `https://image.tmdb.org/t/p/w500${match.poster_path}`
                     : item.cover_url,
                   synopsis: match.overview || item.synopsis,
+                  last_synced_at: now.toISOString(),
+                  updated_at: item.updated_at,
                 })
                 await syncSeriesSeasons(item.id, match.id, { skipRevalidate: true })
                 syncedCount++
@@ -1212,7 +1203,8 @@ export async function syncAllMoviesAction(forceAll: boolean = false): Promise<{
   const repo = await getMediaRepository()
   const allMovies = await repo.findAll({
     type: "movie",
-    columns: "id, title, tmdb_id, director, genres, runtime_minutes, cover_url, synopsis, release_year",
+    columns:
+      "id, title, tmdb_id, director, genres, runtime_minutes, cover_url, synopsis, release_year, updated_at",
   })
 
   let updatedCount = 0
@@ -1261,6 +1253,8 @@ export async function syncAllMoviesAction(forceAll: boolean = false): Promise<{
 
       const updates: Partial<MediaItem> = {
         tmdb_id: tmdbId,
+        last_synced_at: new Date().toISOString(),
+        updated_at: item.updated_at,
       }
       if (director) updates.director = director
       if (details.runtime && !item.runtime_minutes) updates.runtime_minutes = details.runtime
