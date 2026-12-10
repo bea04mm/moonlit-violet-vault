@@ -18,7 +18,7 @@ import {
   getOptimizedCoverUrl,
   hasAiredUnwatchedEpisode,
 } from "@/lib/utils/formatters"
-import { useOptimistic, useState, useTransition } from "react"
+import { memo, useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
@@ -30,13 +30,15 @@ import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined"
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
 import { updateMediaProgress, deleteMediaFromVault } from "@/lib/actions/mediaActions"
 
-/**
- * Props interface for MediaCard.
- */
+export type MediaOptimisticUpdate =
+  | { id: string; patch: Partial<MediaItem> }
+  | { id: string; deleted: true }
+
 export interface MediaCardProps {
   item: MediaItem
   priority?: boolean
   variant?: "shelf" | "row" | "focus"
+  onOptimisticChange?: (update: MediaOptimisticUpdate) => void
 }
 
 function getNextEpisodeInfo(item: MediaItem) {
@@ -119,7 +121,12 @@ function getMetaSummary(item: MediaItem): string {
 /**
  * Reusable poster-shelf tile, home progress card, or compact list row.
  */
-export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCardProps) {
+export const MediaCard = memo(function MediaCard({
+  item,
+  priority = false,
+  variant = "shelf",
+  onOptimisticChange,
+}: MediaCardProps) {
   const [isUpdating, setIsUpdating] = useState(false)
   const [, startTransition] = useTransition()
   const [optimisticItem, setOptimisticItem] = useOptimistic(item)
@@ -136,7 +143,9 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
           ? "recipes"
           : "movies"
   }/${item.id}`
-  const coverSrc = getOptimizedCoverUrl(item.cover_url) ?? getCoverPlaceholder(item.title)
+  const coverSize = variant === "shelf" ? "card" : "thumb"
+  const coverSrc =
+    getOptimizedCoverUrl(item.cover_url, coverSize) ?? getCoverPlaceholder(item.title)
 
   const hasNewEpisodes =
     optimisticItem.type === "series" &&
@@ -191,18 +200,22 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
     }
 
     setIsUpdating(true)
+    const nowIso = new Date().toISOString()
+    const statusChanged = newStatus !== optimisticItem.status
     startTransition(async () => {
-      setOptimisticItem({
-        ...optimisticItem,
+      const patch: Partial<MediaItem> = {
         episodes_seen: newCount,
         season_progress: newSeasonProgress,
         status: newStatus,
-      })
+        updated_at: nowIso,
+      }
+      setOptimisticItem({ ...optimisticItem, ...patch })
+      onOptimisticChange?.({ id: item.id, patch })
       try {
         await updateMediaProgress(item.id, {
           episodes_seen: newCount,
           season_progress: newSeasonProgress,
-          status: newStatus,
+          ...(statusChanged ? { status: newStatus } : {}),
         })
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Unknown error"
@@ -213,38 +226,47 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
     })
   }
 
-  const handleQuickToggleMovieStatus = async (e: React.SyntheticEvent | Event) => {
+  const handleQuickToggleMovieStatus = (e: React.SyntheticEvent | Event) => {
     e.preventDefault()
     e.stopPropagation()
     if (isUpdating) return
     const nextStatus = item.status === "watched" ? "want_to_watch" : "watched"
     setIsUpdating(true)
-    try {
-      await updateMediaProgress(item.id, { status: nextStatus })
-      toast.success(
-        nextStatus === "watched" ? "Moved to Watched" : "Moved to Want to Watch"
-      )
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to update status")
-    } finally {
-      setIsUpdating(false)
-    }
+    startTransition(async () => {
+      const patch: Partial<MediaItem> = { status: nextStatus, updated_at: new Date().toISOString() }
+      setOptimisticItem({ ...optimisticItem, ...patch })
+      onOptimisticChange?.({ id: item.id, patch })
+      try {
+        await updateMediaProgress(item.id, { status: nextStatus })
+        toast.success(
+          nextStatus === "watched" ? "Moved to Watched" : "Moved to Want to Watch"
+        )
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to update status")
+      } finally {
+        setIsUpdating(false)
+      }
+    })
   }
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     setIsUpdating(true)
-    try {
-      await deleteMediaFromVault(item.id)
-      toast.success("Item removed from vault")
-      setConfirmDeleteOpen(false)
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Unknown error"
-      toast.error("Failed to delete: " + msg)
-      setIsUpdating(false)
-    }
+    setConfirmDeleteOpen(false)
+    startTransition(async () => {
+      onOptimisticChange?.({ id: item.id, deleted: true })
+      try {
+        await deleteMediaFromVault(item.id)
+        toast.success("Item removed from vault")
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Unknown error"
+        toast.error("Failed to delete: " + msg)
+      } finally {
+        setIsUpdating(false)
+      }
+    })
   }
 
-  const deleteDialog = (
+  const deleteDialog = confirmDeleteOpen ? (
     <ConfirmDialog
       isOpen={confirmDeleteOpen}
       title={`Remove "${item.title}"?`}
@@ -254,7 +276,7 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
       onCancel={() => setConfirmDeleteOpen(false)}
       onConfirm={confirmDelete}
     />
-  )
+  ) : null
 
   if (variant === "focus") {
     const bookPct =
@@ -580,4 +602,4 @@ export function MediaCard({ item, priority = false, variant = "shelf" }: MediaCa
       </Link>
     </div>
   )
-}
+})

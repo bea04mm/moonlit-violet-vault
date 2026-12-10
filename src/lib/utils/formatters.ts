@@ -28,16 +28,26 @@ export function getCoverPlaceholder(title: string): string {
 }
 
 /**
- * Optimizes a cover image URL (especially for Google Books and OpenLibrary)
- * ensuring HTTPS, removing curl effects, and requesting higher resolution.
+ * Optimizes a cover image URL for the target display size:
+ * - `"thumb"`: small list/focus thumbnails (TMDB w185, OpenLibrary -M, Google Books zoom=1)
+ * - `"card"`: poster shelf cards (TMDB w342, OpenLibrary -M)
+ * - `"detail"` (default): full-resolution detail hero (TMDB w500, OpenLibrary -L, Google Books zoom=2)
  */
-export function getOptimizedCoverUrl(url: string | null | undefined): string | null {
+export function getOptimizedCoverUrl(
+  url: string | null | undefined,
+  size: "thumb" | "card" | "detail" = "detail"
+): string | null {
   if (!url) return null
   let optimized = url.replace("http://", "https://").replace("&edge=curl", "")
-  if (optimized.includes("books.google.com")) {
-    optimized = optimized.replace(/zoom=[15]/, "zoom=2")
+  if (optimized.includes("image.tmdb.org/t/p/")) {
+    const tmdbWidth = size === "thumb" ? "w185" : size === "card" ? "w342" : null
+    if (tmdbWidth) {
+      optimized = optimized.replace(/\/t\/p\/(w\d+|original)\//, `/t/p/${tmdbWidth}/`)
+    }
+  } else if (optimized.includes("books.google.com")) {
+    optimized = optimized.replace(/zoom=[125]/, size === "thumb" ? "zoom=1" : "zoom=2")
   } else if (optimized.includes("covers.openlibrary.org")) {
-    optimized = optimized.replace(/-[SM]\.jpg$/, "-L.jpg")
+    optimized = optimized.replace(/-[SML]\.jpg$/, size === "detail" ? "-L.jpg" : "-M.jpg")
   }
   return optimized
 }

@@ -5,10 +5,11 @@
  */
 "use client"
 
-import { useState, useMemo, useEffect, useRef, ViewTransition } from "react"
+import { useState, useMemo, useEffect, useRef, useOptimistic, ViewTransition } from "react"
 import { useSearchParams, usePathname } from "next/navigation"
 import type { MediaItem, MediaType } from "@/lib/supabase/database.types"
 import { MediaGrid } from "./MediaGrid"
+import type { MediaOptimisticUpdate } from "./MediaCard"
 import { FormControl, Select, MenuItem } from "@mui/material"
 import { PageHeader } from "@/components/layout/PageHeader"
 import SyncIcon from "@mui/icons-material/Sync"
@@ -264,6 +265,13 @@ export function TabbedDashboardLoading({
  * Tabbed interface for filtering media lists by status, tags/genres, and author/director.
  */
 export function TabbedDashboard({ type, items, title, accent, description }: TabbedDashboardProps) {
+  const [optimisticItems, applyOptimisticUpdate] = useOptimistic(
+    items,
+    (state: MediaItem[], update: MediaOptimisticUpdate) =>
+      "deleted" in update
+        ? state.filter((i) => i.id !== update.id)
+        : state.map((i) => (i.id === update.id ? { ...i, ...update.patch } : i))
+  )
   const activeTabs = TABS_BY_TYPE[type]
   const creatorConfig = CREATOR_FILTER_CONFIG[type]
   const syncConfig = SYNC_CONFIG[type]
@@ -415,7 +423,18 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
 
   const activeTab = activeTabs.find((t) => t.id === activeTabId) || activeTabs[0]
 
-  const tabItems = useMemo(() => items.filter(activeTab.filterFn), [items, activeTab])
+  const tabCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        activeTabs.map((tab) => [tab.id, optimisticItems.filter(tab.filterFn).length])
+      ),
+    [activeTabs, optimisticItems]
+  )
+
+  const tabItems = useMemo(
+    () => optimisticItems.filter(activeTab.filterFn),
+    [optimisticItems, activeTab]
+  )
 
   const availableTags = useMemo(
     () => collectFacetCounts(tabItems, (item) => [...(item.tags || []), ...(item.genres || [])]),
@@ -458,7 +477,7 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
 
     return [...result].sort((a, b) => {
       if (sortBy === "updated_at") {
-        return getLastModifiedTime(b) - getLastModifiedTime(a)
+        return getLastModifiedTime(b) - getLastModifiedTime(a) || a.id.localeCompare(b.id)
       }
       if (sortBy === "title") return a.title.localeCompare(b.title)
       if (sortBy === "release_year") return (b.release_year || 0) - (a.release_year || 0)
@@ -577,7 +596,7 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
       {/* Underline Status Tabs */}
       <div className="custom-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
         {activeTabs.map((tab) => {
-          const count = items.filter(tab.filterFn).length
+          const count = tabCounts[tab.id] ?? 0
           const isActive = activeTabId === tab.id
           return (
             <button
@@ -868,6 +887,7 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
             key={activeTab.id}
             items={filteredItems}
             viewMode={viewMode}
+            onOptimisticChange={applyOptimisticUpdate}
             emptyMessage={`No items found in ${activeTab.label.toLowerCase()}${
               emptyParts.length > 0 ? ` matching ${emptyParts.join(" and ")}` : ""
             }.`}

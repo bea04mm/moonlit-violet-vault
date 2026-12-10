@@ -6,7 +6,7 @@
 "use client"
 
 import type { MediaItem } from "@/lib/supabase/database.types"
-import { MediaCard } from "./MediaCard"
+import { MediaCard, type MediaOptimisticUpdate } from "./MediaCard"
 import NightlightIcon from "@mui/icons-material/Nightlight"
 
 /**
@@ -26,6 +26,7 @@ export interface MediaGridProps {
    * Optional extra classes for the grid container.
    */
   className?: string
+  onOptimisticChange?: (update: MediaOptimisticUpdate) => void
 }
 
 /**
@@ -36,6 +37,7 @@ export function MediaGrid({
   emptyMessage = "Nothing here yet. Start adding to vault!",
   viewMode = "shelf",
   className = "",
+  onOptimisticChange,
 }: MediaGridProps) {
   if (items.length === 0) {
     return (
@@ -53,7 +55,14 @@ export function MediaGrid({
     return (
       <div className="border-border bg-surface divide-border divide-y overflow-hidden rounded-xl border">
         {items.map((item, index) => (
-          <MediaCard key={item.id} item={item} priority={index < 12} variant="row" />
+          <div key={item.id} className="vault-row-item">
+            <MediaCard
+              item={item}
+              priority={index < 6}
+              variant="row"
+              onOptimisticChange={onOptimisticChange}
+            />
+          </div>
         ))}
       </div>
     )
@@ -64,7 +73,14 @@ export function MediaGrid({
       className={`grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 ${className}`}
     >
       {items.map((item, index) => (
-        <MediaCard key={item.id} item={item} priority={index < 12} variant="shelf" />
+        <div key={item.id} className="vault-card-item">
+          <MediaCard
+            item={item}
+            priority={index < 6}
+            variant="shelf"
+            onOptimisticChange={onOptimisticChange}
+          />
+        </div>
       ))}
     </div>
   )

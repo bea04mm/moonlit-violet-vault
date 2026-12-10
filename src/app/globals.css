@@ -412,6 +412,17 @@ input[type="number"] {
   }
 }
 
+/* Skip layout & paint for off-screen gallery cards on long shelves/lists */
+.vault-card-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+.vault-row-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+}
+
 /* Card hover border & crisp elevation */
 .media-card-link:hover,
 .group\/container:hover .media-card-link,
