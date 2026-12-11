@@ -15,12 +15,12 @@ import CloseIcon from "@mui/icons-material/Close"
 import CheckIcon from "@mui/icons-material/Check"
 import ContentPasteIcon from "@mui/icons-material/ContentPaste"
 import MovieIcon from "@mui/icons-material/Movie"
+import { generateFranchiseWithAIAction } from "@/lib/actions/franchiseAiActions"
 import {
-  generateFranchiseWithAIAction,
   createFranchiseAction,
   updateFranchiseAction,
-  FranchiseSummary,
-} from "@/lib/actions/franchiseAiActions"
+  type FranchiseSummary,
+} from "@/lib/actions/franchiseCrudActions"
 
 /**
  * Component props for {@link AddFranchiseModal}.

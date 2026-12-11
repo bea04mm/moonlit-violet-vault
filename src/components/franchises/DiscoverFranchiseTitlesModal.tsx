@@ -17,9 +17,9 @@ import SyncIcon from "@mui/icons-material/Sync"
 import { toast } from "sonner"
 import {
   discoverFranchiseTitlesAction,
-  addFranchiseItemsBatchAction,
   type DiscoveredFranchiseTitle,
 } from "@/lib/actions/franchiseAiActions"
+import { addFranchiseItemsBatchAction } from "@/lib/actions/franchiseCrudActions"
 import { resolveFranchiseMediaType } from "@/lib/utils/franchiseTitle"
 
 interface DiscoverFranchiseTitlesModalProps {

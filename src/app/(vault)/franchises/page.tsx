@@ -8,7 +8,7 @@ import { Suspense, ViewTransition } from "react"
 import type { Metadata } from "next"
 import { FranchisesIndexView } from "@/components/franchises/FranchisesIndexView"
 import { FranchisesIndexSkeleton } from "@/components/ui/Skeleton"
-import { getFranchisesHubData } from "@/lib/actions/franchiseAiActions"
+import { getFranchisesHubData } from "@/lib/actions/franchiseQueries"
 
 export const metadata: Metadata = {
   title: "Franchises · Moonlit Violet Vault",

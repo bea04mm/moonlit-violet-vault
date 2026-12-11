@@ -11,7 +11,7 @@ import CloseIcon from "@mui/icons-material/Close"
 import MovieIcon from "@mui/icons-material/Movie"
 import EditIcon from "@mui/icons-material/Edit"
 import AddIcon from "@mui/icons-material/Add"
-import { FranchiseVaultItem } from "@/lib/actions/franchiseAiActions"
+import type { FranchiseVaultItem } from "@/lib/actions/franchiseQueries"
 import { FranchiseItem } from "@/data/franchises/franchiseData"
 
 /**

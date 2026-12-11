@@ -13,7 +13,7 @@ import { FranchiseDetailSkeleton } from "@/components/ui/Skeleton"
 import {
   getAllFranchisesAction,
   getFranchiseItemsWithVault,
-} from "@/lib/actions/franchiseAiActions"
+} from "@/lib/actions/franchiseQueries"
 
 /**
  * Dynamic route parameters for a franchise viewing checklist page.
