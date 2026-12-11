@@ -21,7 +21,8 @@ import {
 import Link from "next/link"
 import { ProgressLogger } from "./ProgressLogger"
 import { DeleteButton } from "./DeleteButton"
-import { updateMediaProgress, refreshMovieMetadataAction } from "@/lib/actions/mediaActions"
+import { updateMediaProgress } from "@/lib/actions/mediaActions"
+import { refreshMovieMetadataAction } from "@/lib/actions/mediaSyncActions"
 
 const BookMatchFixer = dynamic(
   () => import("./BookMatchFixer").then((m) => m.BookMatchFixer),

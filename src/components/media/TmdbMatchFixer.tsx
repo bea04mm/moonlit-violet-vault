@@ -14,10 +14,10 @@ import CloseIcon from "@mui/icons-material/Close"
 import { toast } from "sonner"
 import {
   searchExternalMedia,
-  rematchTmdbItemAction,
   addMediaToVault,
   type SearchResult,
 } from "@/lib/actions/mediaActions"
+import { rematchTmdbItemAction } from "@/lib/actions/mediaSyncActions"
 import type { MediaItem } from "@/lib/supabase/database.types"
 
 /**

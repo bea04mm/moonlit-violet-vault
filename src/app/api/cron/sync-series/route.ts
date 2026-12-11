@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { NextResponse } from "next/server"
-import { syncAllSeriesAction, syncAllMoviesAction } from "@/lib/actions/mediaActions"
+import { syncAllSeriesAction, syncAllMoviesAction } from "@/lib/actions/mediaSyncActions"
 
 /**
  * Periodic GET handler invoked by Vercel Cron or client-side background triggers.

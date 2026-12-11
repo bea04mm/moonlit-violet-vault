@@ -6,7 +6,7 @@
 import { notFound } from "next/navigation"
 import { getMediaItem } from "@/lib/services/mediaService"
 import { MediaDetail } from "@/components/media/MediaDetail"
-import { syncSeriesSeasons } from "@/lib/actions/mediaActions"
+import { syncSeriesSeasons } from "@/lib/actions/mediaSyncActions"
 import type { Metadata } from "next"
 
 /**

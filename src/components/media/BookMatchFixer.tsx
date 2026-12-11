@@ -14,12 +14,12 @@ import { useRouter } from "next/navigation"
 import SearchIcon from "@mui/icons-material/Search"
 import CloseIcon from "@mui/icons-material/Close"
 import Image from "next/image"
+import { updateMediaProgress } from "@/lib/actions/mediaActions"
 import {
-  updateMediaProgress,
   searchGoogleBooks,
   fetchBookDetails,
   refreshBookDetails,
-} from "@/lib/actions/mediaActions"
+} from "@/lib/actions/bookActions"
 import { toast } from "sonner"
 import type { MediaItem } from "@/lib/supabase/database.types"
 import type { GoogleBooksItem } from "@/types"

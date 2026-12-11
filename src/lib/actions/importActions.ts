@@ -15,13 +15,12 @@ import { getMediaRepository, LIST_COLUMNS } from "@/lib/repositories/mediaReposi
 import type { MediaItem } from "@/lib/supabase/database.types"
 import { revalidatePath } from "next/cache"
 import {
-  searchGoogleBooks,
-  fetchBookDetails,
   searchExternalMedia,
   searchTmdbMulti,
   addMediaToVault,
-  applySeasonProgress,
 } from "./mediaActions"
+import { searchGoogleBooks, fetchBookDetails } from "./bookActions"
+import { applySeasonProgress } from "./mediaSyncActions"
 
 /**
  * Normalized watchlist entry accepted by {@link previewWatchlistBatch} and {@link importWatchlistBatch}.
