@@ -15,7 +15,6 @@
 import { useState, useEffect, useRef, useMemo } from "react"
 import { createPortal } from "react-dom"
 import { useRouter, usePathname } from "next/navigation"
-import Image from "next/image"
 import SearchIcon from "@mui/icons-material/Search"
 import MovieIcon from "@mui/icons-material/Movie"
 import TvIcon from "@mui/icons-material/Tv"
@@ -28,100 +27,18 @@ import FileUploadIcon from "@mui/icons-material/FileUpload"
 import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined"
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined"
 import CloseIcon from "@mui/icons-material/Close"
-import FavoriteIcon from "@mui/icons-material/Favorite"
-import StarIcon from "@mui/icons-material/Star"
 import { getAllMediaAction } from "@/lib/actions/mediaActions"
 import type { MediaItem, MediaType } from "@/lib/supabase/database.types"
-import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS, TYPE_COLORS } from "@/lib/constants"
+import { TYPE_LABELS } from "@/lib/constants"
 import { useTheme } from "@/lib/mui/MuiProvider"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { Skeleton } from "@/components/ui/Skeleton"
+import { scoreAndFilterVaultItems } from "@/lib/utils/vaultSearch"
+import { PaletteItemAction, PaletteNavAction } from "./CommandPaletteRows"
 
-/**
- * A palette entry is either a navigation shortcut (no query) or a vault media item (with query).
- * The discriminated union lets TypeScript narrow the type safely in render functions.
- */
 type PaletteOption =
   | { type: "nav"; id: string; label: string; icon: React.ReactNode; path: string }
   | { type: "item"; id: string; item: MediaItem; path: string }
-
-/**
- * Returns true if `a` and `b` are within `maxDist` Damerau-Levenshtein edits
- * (insertions, deletions, substitutions, or adjacent transpositions).
- */
-function isWithinEdits(a: string, b: string, maxDist: number): boolean {
-  if (Math.abs(a.length - b.length) > maxDist) return false
-  if (a === b) return true
-  const m = a.length
-  const n = b.length
-  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0))
-  for (let i = 0; i <= m; i++) dp[i][0] = i
-  for (let j = 0; j <= n; j++) dp[0][j] = j
-
-  for (let i = 1; i <= m; i++) {
-    let rowMin = maxDist + 1
-    for (let j = 1; j <= n; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        val = Math.min(val, dp[i - 2][j - 2] + 1)
-      }
-      dp[i][j] = val
-      if (val < rowMin) rowMin = val
-    }
-    if (rowMin > maxDist) return false
-  }
-  return dp[m][n] <= maxDist
-}
-
-/**
- * Strips diacritics, lowercases, and normalizes punctuation to spaces for matching.
- */
-function normalizeSearch(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-}
-
-function highlightMatch(text: string, query: string) {
-  if (!query.trim()) return text
-  const terms = query
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-  if (!terms.length) return text
-
-  const splitRegex = new RegExp(`(${terms.join("|")})`, "gi")
-  const testRegex = new RegExp(`^(${terms.join("|")})$`, "i")
-  return text.split(splitRegex).map((part, i) =>
-    testRegex.test(part) ? (
-      <span
-        key={i}
-        className="text-primary decoration-primary/50 font-semibold underline underline-offset-2"
-      >
-        {part}
-      </span>
-    ) : (
-      part
-    )
-  )
-}
-
-function useAutoScroll(isSelected: boolean) {
-  const ref = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (isSelected && ref.current) {
-      ref.current.scrollIntoView({ block: "nearest" })
-    }
-  }, [isSelected])
-  return ref
-}
 
 const NAV_PATHS = [
   "/",
@@ -183,66 +100,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
   }, [onClose])
 
-  const filteredItems = useMemo(() => {
-    const normQuery = normalizeSearch(query)
-    if (!normQuery) return []
-    const terms = normQuery.split(" ")
-    const compactQuery = normQuery.replace(/\s+/g, "")
-
-    const scored: { item: MediaItem; score: number }[] = []
-
-    for (const item of items) {
-      const normTitle = normalizeSearch(item.title)
-      const normOrig = item.original_title ? normalizeSearch(item.original_title) : ""
-      const normCreator = [item.author, item.director]
-        .filter((x): x is string => Boolean(x))
-        .map(normalizeSearch)
-        .join(" ")
-      const normMeta = [
-        item.release_year ? String(item.release_year) : "",
-        ...(item.genres ?? []).map(normalizeSearch),
-        ...(item.tags ?? []).map(normalizeSearch),
-      ]
-        .filter(Boolean)
-        .join(" ")
-
-      const fullText = `${normTitle} ${normOrig} ${normCreator} ${normMeta}`
-      const compactTitle = normTitle.replace(/\s+/g, "")
-      const exactMatch =
-        terms.every((t) => fullText.includes(t)) ||
-        (compactQuery.length >= 3 && compactTitle.includes(compactQuery))
-
-      let fuzzyMatch = false
-      if (!exactMatch) {
-        const words = `${normTitle} ${normOrig} ${normCreator}`.split(" ").filter(Boolean)
-        fuzzyMatch = terms.every((t) => {
-          if (fullText.includes(t)) return true
-          if (t.length < 4) return false
-          const maxDist = t.length >= 7 ? 2 : 1
-          return words.some((w) => isWithinEdits(t, w, maxDist))
-        })
-      }
-
-      if (!exactMatch && !fuzzyMatch) continue
-
-      let score = 0
-      if (normTitle === normQuery || compactTitle === compactQuery) score += 1000
-      else if (normTitle.startsWith(normQuery)) score += 500
-      else if (normTitle.includes(normQuery) || compactTitle.includes(compactQuery)) score += 250
-      else if (terms.every((t) => normTitle.includes(t))) score += 150
-      else if (fuzzyMatch) score += 60
-
-      if (normOrig && normOrig.includes(normQuery)) score += 100
-      if (normCreator && terms.every((t) => normCreator.includes(t))) score += 80
-      if (item.is_favorite) score += 15
-      if (item.user_rating) score += item.user_rating
-
-      scored.push({ item, score })
-    }
-
-    scored.sort((a, b) => b.score - a.score)
-    return scored.map((s) => s.item)
-  }, [items, query])
+  const filteredItems = useMemo(() => scoreAndFilterVaultItems(items, query), [items, query])
 
   const typeCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -265,72 +123,19 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const options: PaletteOption[] = useMemo(() => {
     const navItems: Extract<PaletteOption, { type: "nav" }>[] = [
-      {
-        type: "nav",
-        id: "nav-home",
-        label: "Dashboard",
-        icon: <HomeIcon fontSize="small" />,
-        path: "/",
-      },
-      {
-        type: "nav",
-        id: "nav-movies",
-        label: "Movies",
-        icon: <MovieIcon fontSize="small" />,
-        path: "/movies",
-      },
-      {
-        type: "nav",
-        id: "nav-series",
-        label: "Series",
-        icon: <TvIcon fontSize="small" />,
-        path: "/series",
-      },
-      {
-        type: "nav",
-        id: "nav-franchises",
-        label: "Franchises",
-        icon: <HubIcon fontSize="small" />,
-        path: "/franchises",
-      },
-      {
-        type: "nav",
-        id: "nav-books",
-        label: "Books",
-        icon: <MenuBookIcon fontSize="small" />,
-        path: "/books",
-      },
-      {
-        type: "nav",
-        id: "nav-recipes",
-        label: "Recipes",
-        icon: <RestaurantMenuIcon fontSize="small" />,
-        path: "/recipes",
-      },
-      {
-        type: "nav",
-        id: "nav-import",
-        label: "Import Data",
-        icon: <FileUploadIcon fontSize="small" />,
-        path: "/import",
-      },
-      {
-        type: "nav",
-        id: "nav-analytics",
-        label: "Analytics",
-        icon: <BarChartIcon fontSize="small" />,
-        path: "/analytics",
-      },
+      { type: "nav", id: "nav-home", label: "Dashboard", icon: <HomeIcon fontSize="small" />, path: "/" },
+      { type: "nav", id: "nav-movies", label: "Movies", icon: <MovieIcon fontSize="small" />, path: "/movies" },
+      { type: "nav", id: "nav-series", label: "Series", icon: <TvIcon fontSize="small" />, path: "/series" },
+      { type: "nav", id: "nav-franchises", label: "Franchises", icon: <HubIcon fontSize="small" />, path: "/franchises" },
+      { type: "nav", id: "nav-books", label: "Books", icon: <MenuBookIcon fontSize="small" />, path: "/books" },
+      { type: "nav", id: "nav-recipes", label: "Recipes", icon: <RestaurantMenuIcon fontSize="small" />, path: "/recipes" },
+      { type: "nav", id: "nav-import", label: "Import Data", icon: <FileUploadIcon fontSize="small" />, path: "/import" },
+      { type: "nav", id: "nav-analytics", label: "Analytics", icon: <BarChartIcon fontSize="small" />, path: "/analytics" },
       {
         type: "nav",
         id: "nav-theme",
         label: theme === "dark" ? "Switch to Warm Light Theme" : "Switch to Moonlit Night Theme",
-        icon:
-          theme === "dark" ? (
-            <LightModeOutlinedIcon fontSize="small" />
-          ) : (
-            <DarkModeOutlinedIcon fontSize="small" />
-          ),
+        icon: theme === "dark" ? <LightModeOutlinedIcon fontSize="small" /> : <DarkModeOutlinedIcon fontSize="small" />,
         path: "#toggle-theme",
       },
     ]
@@ -458,10 +263,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                       setActiveType(t)
                       setSelectedIndex(0)
                     }}
-                    className={`shrink-0 cursor-pointer rounded-md border px-2.5 py-1 font-mono text-[11px] transition-all ${isActive
+                    className={`shrink-0 cursor-pointer rounded-md border px-2.5 py-1 font-mono text-[11px] transition-all ${
+                      isActive
                         ? "bg-primary text-primary-fg border-primary font-semibold shadow-xs"
                         : "bg-surface-elevated text-primary/80 hover:text-primary border-primary/25 hover:border-primary"
-                      }`}
+                    }`}
                   >
                     {t === "all" ? "All" : TYPE_LABELS[t]} ({count})
                   </button>
@@ -474,9 +280,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         {/* Results Body */}
         <div className="custom-scrollbar flex-1 overflow-y-auto p-2">
           {!query && (
-            <div className="text-muted px-3 py-1.5 text-xs font-semibold">
-              Quick Navigation
-            </div>
+            <div className="text-muted px-3 py-1.5 text-xs font-semibold">Quick Navigation</div>
           )}
 
           {query && !isLoading && displayItems.length > 0 && (
@@ -594,169 +398,5 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       </div>
     </div>,
     document.body
-  )
-}
-
-function PaletteNavAction({
-  icon,
-  label,
-  isSelected,
-  onClick,
-}: {
-  icon: React.ReactNode
-  label: string
-  isSelected: boolean
-  onClick: () => void
-}) {
-  const ref = useAutoScroll(isSelected)
-
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onClick}
-      className={`group flex w-full cursor-pointer items-center justify-between rounded-lg border p-2.5 text-left transition-colors ${isSelected
-          ? "bg-surface-elevated border-primary/35"
-          : "hover:bg-surface-elevated/70 border-transparent"
-        }`}
-    >
-      <div className="flex items-center gap-3">
-        <div
-          className={`border-border flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors ${isSelected
-              ? "bg-primary/20 text-primary"
-              : "bg-surface-elevated text-primary/70 group-hover:bg-surface group-hover:text-primary"
-            }`}
-        >
-          {icon}
-        </div>
-        <span
-          className={`text-xs font-medium transition-colors ${isSelected ? "text-primary font-semibold" : "text-foreground"}`}
-        >
-          {label}
-        </span>
-      </div>
-      <span
-        className={`font-mono text-[10px] transition-opacity ${isSelected ? "text-primary opacity-100" : "text-muted opacity-0 group-hover:opacity-100"}`}
-      >
-        ↵
-      </span>
-    </button>
-  )
-}
-
-function PaletteItemAction({
-  item,
-  query,
-  isSelected,
-  onClick,
-}: {
-  item: MediaItem
-  query: string
-  isSelected: boolean
-  onClick: () => void
-}) {
-  const ref = useAutoScroll(isSelected)
-
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onClick}
-      className={`group flex w-full cursor-pointer items-center justify-between rounded-lg border p-2.5 text-left transition-colors ${isSelected
-          ? "bg-surface-elevated border-primary/40 shadow-xs"
-          : "hover:bg-surface-elevated/70 border-transparent"
-        }`}
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <div className="bg-surface-elevated border-border relative flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-          {item.cover_url ? (
-            <Image
-              src={item.cover_url}
-              alt={item.title}
-              fill
-              sizes="40px"
-              className="object-cover"
-              unoptimized
-            />
-          ) : (
-            <span className="text-primary">
-              {item.type === "series" ? (
-                <TvIcon sx={{ fontSize: 20 }} />
-              ) : item.type === "book" ? (
-                <MenuBookIcon sx={{ fontSize: 20 }} />
-              ) : item.type === "recipe" ? (
-                <RestaurantMenuIcon sx={{ fontSize: 20 }} />
-              ) : (
-                <MovieIcon sx={{ fontSize: 20 }} />
-              )}
-            </span>
-          )}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3
-              className={`truncate text-sm font-medium transition-colors ${isSelected
-                  ? "text-primary font-semibold"
-                  : "text-foreground group-hover:text-primary"
-                }`}
-            >
-              {highlightMatch(item.title, query)}
-            </h3>
-            <span
-              className={`inline-flex h-4 shrink-0 items-center justify-center rounded border px-1.5 text-[9px] leading-none font-semibold tracking-wider ${TYPE_COLORS[item.type] ?? "bg-primary/10 text-primary border-primary/20"
-                }`}
-            >
-              {TYPE_LABELS[item.type]}
-            </span>
-            {item.is_favorite && (
-              <VaultTooltip label="Favorite" placement="top">
-                <FavoriteIcon sx={{ fontSize: 13 }} className="text-primary shrink-0" />
-              </VaultTooltip>
-            )}
-          </div>
-
-          <div className="text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px]">
-            {item.release_year && <span>{item.release_year}</span>}
-            {(item.author || item.director) && (
-              <span className="max-w-[140px] truncate sm:max-w-[200px]">
-                {item.author || item.director}
-              </span>
-            )}
-            {item.status && (
-              <>
-                <span className="opacity-40">•</span>
-                <span
-                  className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] leading-none font-medium ${STATUS_COLORS[item.status]}`}
-                >
-                  {STATUS_LABELS[item.status]}
-                </span>
-              </>
-            )}
-            {item.user_rating != null && (
-              <>
-                <span className="opacity-40">•</span>
-                <span className="text-primary inline-flex items-center gap-0.5 text-[10px] font-semibold">
-                  <StarIcon sx={{ fontSize: 11 }} />
-                  <span>{item.user_rating}</span>
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="shrink-0 pl-2">
-        <span
-          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] transition-all ${isSelected
-              ? "bg-primary/10 text-primary border-primary/25 border opacity-100"
-              : "text-muted opacity-0 group-hover:opacity-100"
-            }`}
-        >
-          <span className="hidden sm:inline">Open</span>
-          <span>↵</span>
-        </span>
-      </div>
-    </button>
   )
 }

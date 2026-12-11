@@ -25,140 +25,14 @@ import { TYPE_COLORS, TYPE_LABELS } from "@/lib/constants"
 import { getCoverPlaceholder, getOptimizedCoverUrl } from "@/lib/utils/formatters"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import { Skeleton } from "@/components/ui/Skeleton"
-
-type PickableType = "movie" | "series" | "book"
-type FilterType = "all" | PickableType
-type LengthFilter = "any" | "short" | "medium" | "long"
-
-interface DeviceMotionEventWithPermission {
-  requestPermission?: () => Promise<"granted" | "denied">
-}
-
-const PREFS_STORAGE_KEY = "vault-random-picker-prefs"
-
-const FILTER_OPTIONS: Array<{ id: FilterType; label: string }> = [
-  { id: "all", label: "All" },
-  { id: "movie", label: "Movies" },
-  { id: "series", label: "Series" },
-  { id: "book", label: "Books" },
-]
-
-const LENGTH_OPTIONS: Array<{ id: LengthFilter; label: string }> = [
-  { id: "any", label: "Any length" },
-  { id: "short", label: "Short" },
-  { id: "medium", label: "Medium" },
-  { id: "long", label: "Long" },
-]
-
-const ROUTE_PATH: Record<PickableType, string> = {
-  movie: "movies",
-  series: "series",
-  book: "books",
-}
-
-const SHAKE_DELTA_THRESHOLD = 24
-const SHAKE_COOLDOWN_MS = 1200
+import {
+  type DeviceMotionEventWithPermission, type FilterType, type LengthFilter, type PickableType,
+  FILTER_OPTIONS, LENGTH_OPTIONS, ROUTE_PATH, SHAKE_COOLDOWN_MS, SHAKE_DELTA_THRESHOLD,
+  filterPool, formatItemMeta, getDefaultFilter, getLengthCounts, getTypeCounts,
+  isEligibleBacklogItem, pickRandomItem, readSavedPrefs, savePrefs,
+} from "@/lib/utils/randomPickerUtils"
 
 const emptySubscribe = () => () => {}
-
-function isEligibleBacklogItem(item: MediaItem): item is MediaItem & { type: PickableType } {
-  if (item.type === "movie" || item.type === "series") return item.status === "want_to_watch"
-  if (item.type === "book") return item.status === "want_to_read"
-  return false
-}
-
-function matchesLength(item: MediaItem, length: LengthFilter): boolean {
-  if (length === "any") return true
-  if (item.type === "movie") {
-    const mins = item.runtime_minutes
-    if (!mins) return false
-    if (length === "short") return mins <= 100
-    if (length === "medium") return mins > 100 && mins <= 140
-    return mins > 140
-  }
-  if (item.type === "series") {
-    const eps = item.episode_count
-    if (eps) {
-      if (length === "short") return eps <= 12
-      if (length === "medium") return eps > 12 && eps <= 40
-      return eps > 40
-    }
-    const seasons = item.season_count
-    if (!seasons) return false
-    if (length === "short") return seasons === 1
-    if (length === "medium") return seasons >= 2 && seasons <= 3
-    return seasons >= 4
-  }
-  if (item.type === "book") {
-    const pages = item.total_pages
-    if (!pages) return false
-    if (length === "short") return pages <= 250
-    if (length === "medium") return pages > 250 && pages <= 450
-    return pages > 450
-  }
-  return false
-}
-
-function filterPool(items: MediaItem[], type: FilterType, length: LengthFilter): MediaItem[] {
-  return items.filter(
-    (item) => (type === "all" || item.type === type) && matchesLength(item, length)
-  )
-}
-
-function readSavedPrefs(pathname: string): { type: FilterType; length: LengthFilter } {
-  if (typeof window !== "undefined") {
-    try {
-      const raw = localStorage.getItem(PREFS_STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as { type?: FilterType; length?: LengthFilter }
-        return {
-          type: parsed.type && ["all", "movie", "series", "book"].includes(parsed.type) ? parsed.type : getDefaultFilter(pathname),
-          length: parsed.length && ["any", "short", "medium", "long"].includes(parsed.length) ? parsed.length : "any",
-        }
-      }
-    } catch {
-      // ignore invalid storage
-    }
-  }
-  return { type: getDefaultFilter(pathname), length: "any" }
-}
-
-function savePrefs(type: FilterType, length: LengthFilter) {
-  try {
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ type, length }))
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function getDefaultFilter(pathname: string): FilterType {
-  if (pathname.startsWith("/movies")) return "movie"
-  if (pathname.startsWith("/series")) return "series"
-  if (pathname.startsWith("/books")) return "book"
-  return "all"
-}
-
-function pickRandomItem(pool: MediaItem[], excludeId?: string): MediaItem | null {
-  if (pool.length === 0) return null
-  const candidates =
-    pool.length > 1 && excludeId ? pool.filter((item) => item.id !== excludeId) : pool
-  return candidates[Math.floor(Math.random() * candidates.length)] ?? null
-}
-
-function formatItemMeta(item: MediaItem): string {
-  const parts: string[] = []
-  if (item.release_year) parts.push(String(item.release_year))
-  if (item.type === "movie" && item.runtime_minutes) {
-    parts.push(`${Math.floor(item.runtime_minutes / 60)}h ${item.runtime_minutes % 60}m`)
-  } else if (item.type === "series" && item.season_count) {
-    parts.push(`${item.season_count} ${item.season_count === 1 ? "season" : "seasons"}`)
-  } else if (item.type === "book" && item.total_pages) {
-    parts.push(`${item.total_pages} pages`)
-  }
-  const creator = item.type === "book" ? item.author : item.director
-  if (creator) parts.push(creator)
-  return parts.join(" · ")
-}
 
 /**
  * Renders the "Pick for me" header button, listens for phone shakes globally,
@@ -167,11 +41,7 @@ function formatItemMeta(item: MediaItem): string {
 export function RandomPicker() {
   const pathname = usePathname()
   const router = useRouter()
-  const isMounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  )
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
 
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -181,6 +51,7 @@ export function RandomPicker() {
   const [lengthFilter, setLengthFilter] = useState<LengthFilter>("any")
   const [picked, setPicked] = useState<MediaItem | null>(null)
   const [motionGranted, setMotionGranted] = useState(false)
+
   const isTouchDevice = useSyncExternalStore(
     emptySubscribe,
     () => window.matchMedia("(hover: none) and (pointer: coarse)").matches,
@@ -203,13 +74,8 @@ export function RandomPicker() {
   const isOpenRef = useRef(isOpen)
   const pickedIdRef = useRef<string | undefined>(undefined)
 
-  useEffect(() => {
-    isOpenRef.current = isOpen
-  }, [isOpen])
-
-  useEffect(() => {
-    pickedIdRef.current = picked?.id
-  }, [picked])
+  useEffect(() => { isOpenRef.current = isOpen }, [isOpen])
+  useEffect(() => { pickedIdRef.current = picked?.id }, [picked])
 
   const loadAndPick = useCallback(async (targetType: FilterType, targetLength: LengthFilter) => {
     setIsLoading(true)
@@ -217,8 +83,7 @@ export function RandomPicker() {
       const all = await getAllMediaAction()
       const eligible = all.filter(isEligibleBacklogItem)
       setBacklog(eligible)
-      const pool = filterPool(eligible, targetType, targetLength)
-      setPicked(pickRandomItem(pool, pickedIdRef.current))
+      setPicked(pickRandomItem(filterPool(eligible, targetType, targetLength), pickedIdRef.current))
     } catch {
       toast.error("Could not load your watchlist or reading list.")
     } finally {
@@ -236,8 +101,7 @@ export function RandomPicker() {
       const activeType = nextType ?? filter
       const activeLength = nextLength ?? lengthFilter
       if (backlog.length > 0) {
-        const pool = filterPool(backlog, activeType, activeLength)
-        setPicked(pickRandomItem(pool, pickedIdRef.current))
+        setPicked(pickRandomItem(filterPool(backlog, activeType, activeLength), pickedIdRef.current))
       }
       void loadAndPick(activeType, activeLength)
     },
@@ -249,16 +113,12 @@ export function RandomPicker() {
     setFilter(prefs.type)
     setLengthFilter(prefs.length)
     setIsOpen(true)
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate?.(30)
-    }
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(30)
     rollFromCacheOrLoad(prefs.type, prefs.length)
   }, [pathname, rollFromCacheOrLoad])
 
   const handleRollAgain = useCallback(() => {
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate?.(30)
-    }
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(30)
     if (backlog.length > 0) {
       setPicked(pickRandomItem(filteredPool, picked?.id))
     } else {
@@ -313,36 +173,26 @@ export function RandomPicker() {
     }
   }
 
-  // Global shake listener
   useEffect(() => {
     if (needsMotionPermission && !motionGranted) return
-
     const onDeviceMotion = (event: DeviceMotionEvent) => {
       const acc = event.accelerationIncludingGravity ?? event.acceleration
       if (!acc || acc.x === null || acc.y === null || acc.z === null) return
-
       const prev = lastAccelRef.current
       lastAccelRef.current = { x: acc.x, y: acc.y, z: acc.z }
       if (!prev) return
-
       const delta = Math.abs(acc.x - prev.x) + Math.abs(acc.y - prev.y) + Math.abs(acc.z - prev.z)
       const now = Date.now()
-
       if (delta > SHAKE_DELTA_THRESHOLD && now - lastShakeAtRef.current > SHAKE_COOLDOWN_MS) {
         lastShakeAtRef.current = now
-        if (isOpenRef.current) {
-          handleRollAgain()
-        } else {
-          handleOpen()
-        }
+        if (isOpenRef.current) handleRollAgain()
+        else handleOpen()
       }
     }
-
     window.addEventListener("devicemotion", onDeviceMotion)
     return () => window.removeEventListener("devicemotion", onDeviceMotion)
   }, [needsMotionPermission, motionGranted, handleOpen, handleRollAgain])
 
-  // Escape to close
   useEffect(() => {
     if (!isOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -352,29 +202,13 @@ export function RandomPicker() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [isOpen])
 
-  const counts = useMemo(
-    () => ({
-      all: filterPool(backlog, "all", lengthFilter).length,
-      movie: filterPool(backlog, "movie", lengthFilter).length,
-      series: filterPool(backlog, "series", lengthFilter).length,
-      book: filterPool(backlog, "book", lengthFilter).length,
-    }),
-    [backlog, lengthFilter]
-  )
-
-  const lengthCounts = useMemo(
-    () => ({
-      any: filterPool(backlog, filter, "any").length,
-      short: filterPool(backlog, filter, "short").length,
-      medium: filterPool(backlog, filter, "medium").length,
-      long: filterPool(backlog, filter, "long").length,
-    }),
-    [backlog, filter]
-  )
-
+  const counts = useMemo(() => getTypeCounts(backlog, lengthFilter), [backlog, lengthFilter])
+  const lengthCounts = useMemo(() => getLengthCounts(backlog, filter), [backlog, filter])
   const coverSrc = picked
     ? getOptimizedCoverUrl(picked.cover_url) || getCoverPlaceholder(picked.title)
     : ""
+  const pickedHref = picked ? `/${ROUTE_PATH[picked.type as PickableType]}/${picked.id}` : ""
+  const pickedMeta = picked ? formatItemMeta(picked) : ""
 
   return (
     <>
@@ -436,57 +270,46 @@ export function RandomPicker() {
                 </button>
               </div>
 
-              {/* Category Filter Pills */}
+              {/* Filter Pills */}
               <div className="space-y-2">
                 <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by media type">
-                  {FILTER_OPTIONS.map((opt) => {
-                    const active = filter === opt.id
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => handleFilterChange(opt.id)}
-                        className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? "bg-primary text-primary-fg shadow-2xs"
-                            : "bg-surface text-muted hover:text-foreground border-border border"
-                        }`}
-                      >
-                        {opt.label}
-                        {backlog.length > 0 && (
-                          <span className="ml-1 opacity-75">({counts[opt.id]})</span>
-                        )}
-                      </button>
-                    )
-                  })}
+                  {FILTER_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={filter === opt.id}
+                      onClick={() => handleFilterChange(opt.id)}
+                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                        filter === opt.id
+                          ? "bg-primary text-primary-fg shadow-2xs"
+                          : "bg-surface text-muted hover:text-foreground border-border border"
+                      }`}
+                    >
+                      {opt.label}
+                      {backlog.length > 0 && <span className="ml-1 opacity-75">({counts[opt.id]})</span>}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Length Filter Pills */}
                 <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by length">
-                  {LENGTH_OPTIONS.map((opt) => {
-                    const active = lengthFilter === opt.id
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => handleLengthChange(opt.id)}
-                        className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                          active
-                            ? "bg-accent/20 text-accent border-accent/40 border"
-                            : "bg-surface/60 text-muted hover:text-foreground border-border-subtle border"
-                        }`}
-                      >
-                        {opt.label}
-                        {backlog.length > 0 && (
-                          <span className="ml-1 opacity-70">({lengthCounts[opt.id]})</span>
-                        )}
-                      </button>
-                    )
-                  })}
+                  {LENGTH_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={lengthFilter === opt.id}
+                      onClick={() => handleLengthChange(opt.id)}
+                      className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        lengthFilter === opt.id
+                          ? "bg-accent/20 text-accent border-accent/40 border"
+                          : "bg-surface/60 text-muted hover:text-foreground border-border-subtle border"
+                      }`}
+                    >
+                      {opt.label}
+                      {backlog.length > 0 && <span className="ml-1 opacity-70">({lengthCounts[opt.id]})</span>}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -504,17 +327,11 @@ export function RandomPicker() {
               ) : picked ? (
                 <div className="border-border bg-surface flex gap-4 rounded-xl border p-3.5">
                   <Link
-                    href={`/${ROUTE_PATH[picked.type as PickableType]}/${picked.id}`}
+                    href={pickedHref}
                     onClick={() => setIsOpen(false)}
                     className="border-border-subtle relative h-36 w-24 shrink-0 overflow-hidden rounded-lg border shadow-sm transition-transform hover:scale-[1.02]"
                   >
-                    <Image
-                      src={coverSrc}
-                      alt={picked.title}
-                      fill
-                      sizes="96px"
-                      className="object-cover"
-                    />
+                    <Image src={coverSrc} alt={picked.title} fill sizes="96px" className="object-cover" />
                   </Link>
 
                   <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
@@ -526,19 +343,14 @@ export function RandomPicker() {
                           {TYPE_LABELS[picked.type]}
                         </span>
                       </div>
-
                       <Link
-                        href={`/${ROUTE_PATH[picked.type as PickableType]}/${picked.id}`}
+                        href={pickedHref}
                         onClick={() => setIsOpen(false)}
                         className="font-display text-heading hover:text-primary line-clamp-2 block text-base font-semibold leading-snug transition-colors"
                       >
                         {picked.title}
                       </Link>
-
-                      {formatItemMeta(picked) && (
-                        <p className="text-muted truncate text-[11px]">{formatItemMeta(picked)}</p>
-                      )}
-
+                      {pickedMeta && <p className="text-muted truncate text-[11px]">{pickedMeta}</p>}
                       {picked.genres && picked.genres.length > 0 && (
                         <div className="flex flex-wrap gap-1 pt-0.5">
                           {picked.genres.slice(0, 3).map((genre) => (
@@ -551,7 +363,6 @@ export function RandomPicker() {
                           ))}
                         </div>
                       )}
-
                       {picked.synopsis && (
                         <p className="text-muted/90 line-clamp-3 pt-0.5 text-xs leading-relaxed">
                           {picked.synopsis}
@@ -566,8 +377,7 @@ export function RandomPicker() {
                     nothing in this list yet
                   </p>
                   <p className="text-muted mt-1 text-xs">
-                    Add movies, series, or books to Want to Watch / Want to Read to get random
-                    picks.
+                    Add movies, series, or books to Want to Watch / Want to Read to get random picks.
                   </p>
                 </div>
               )}
@@ -583,16 +393,12 @@ export function RandomPicker() {
                         disabled={isStarting}
                         className="bg-surface hover:bg-surface-hover border-border text-foreground flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-50"
                       >
-                        {picked.type === "book" ? (
-                          <MenuBookIcon sx={{ fontSize: 15 }} />
-                        ) : (
-                          <PlayArrowIcon sx={{ fontSize: 16 }} />
-                        )}
+                        {picked.type === "book" ? <MenuBookIcon sx={{ fontSize: 15 }} /> : <PlayArrowIcon sx={{ fontSize: 16 }} />}
                         <span>{picked.type === "book" ? "Start Reading" : "Start Watching"}</span>
                       </button>
 
                       <Link
-                        href={`/${ROUTE_PATH[picked.type as PickableType]}/${picked.id}`}
+                        href={pickedHref}
                         onClick={() => setIsOpen(false)}
                         className="border-border bg-surface hover:bg-surface-hover text-muted hover:text-foreground flex items-center gap-1 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors"
                       >
