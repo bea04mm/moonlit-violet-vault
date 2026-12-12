@@ -123,37 +123,48 @@ export const getMediaItem = cache(async (id: string): Promise<MediaItem | null> 
 const PROGRESS_COLUMNS = `${LIST_COLUMNS}, season_progress`
 
 /**
- * Fetches all dashboard sections in parallel using a single repository client
- * and narrow column projections to minimize payload size and latency.
+ * Fetches above-the-fold In Progress items (watching, reading, and watched series
+ * with newly aired unwatched episodes) using a single repository client.
  */
-export async function getDashboardData() {
+export async function getInProgressData() {
   const repo = await getMediaRepository()
-  const [summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems] =
-    await Promise.all([
-      repo.findAll({ columns: "type, status, title" }),
-      repo.findAll({
-        status: "watching",
-        sortBy: "date_added",
-        sortOrder: "desc",
-        columns: PROGRESS_COLUMNS,
-      }),
-      repo.findAll({
-        status: "reading",
-        sortBy: "date_added",
-        sortOrder: "desc",
-        columns: LIST_COLUMNS,
-      }),
-      repo.findAll({ type: "series", status: "watched", columns: PROGRESS_COLUMNS }),
-      repo.findAll({
-        isFavorite: true,
-        sortBy: "date_added",
-        sortOrder: "desc",
-        columns: LIST_COLUMNS,
-      }),
-      repo.findAll({ sortBy: "date_added", sortOrder: "desc", limit: 5, columns: LIST_COLUMNS }),
-    ])
+  const [watchingItems, readingItems, watchedSeries] = await Promise.all([
+    repo.findAll({
+      status: "watching",
+      sortBy: "date_added",
+      sortOrder: "desc",
+      columns: PROGRESS_COLUMNS,
+    }),
+    repo.findAll({
+      status: "reading",
+      sortBy: "date_added",
+      sortOrder: "desc",
+      columns: LIST_COLUMNS,
+    }),
+    repo.findAll({ type: "series", status: "watched", columns: PROGRESS_COLUMNS }),
+  ])
 
-  return { summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems }
+  return { watchingItems, readingItems, watchedSeries }
+}
+
+/**
+ * Fetches lower dashboard shelves (stats summary, favorites, and recently added)
+ * so they can stream independently after In Progress renders.
+ */
+export async function getDashboardShelfData() {
+  const repo = await getMediaRepository()
+  const [summaryRows, favoriteItems, recentItems] = await Promise.all([
+    repo.findAll({ columns: "type, status, title" }),
+    repo.findAll({
+      isFavorite: true,
+      sortBy: "date_added",
+      sortOrder: "desc",
+      columns: LIST_COLUMNS,
+    }),
+    repo.findAll({ sortBy: "date_added", sortOrder: "desc", limit: 5, columns: LIST_COLUMNS }),
+  ])
+
+  return { summaryRows, favoriteItems, recentItems }
 }
 
 /**

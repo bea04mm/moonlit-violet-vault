@@ -101,7 +101,7 @@ export function ProgressLogger({
   // --- Auto-Save Helpers ---
   async function commitUpdate(updates: Partial<MediaItem>) {
     try {
-      await updateMediaProgress(item.id, updates)
+      await updateMediaProgress(item.id, updates, item.type)
     } catch (error) {
       console.error("Failed to auto-save:", error)
       toast.error("Failed to auto-save progress.")
@@ -127,11 +127,15 @@ export function ProgressLogger({
         ]
       }
 
-      await updateMediaProgress(item.id, {
-        user_notes: review.trim() === "" ? null : review.trim(),
-        reading_time_minutes: readingTime + sessionMinutes,
-        reading_sessions: newReadingSessions.length > 0 ? newReadingSessions : null,
-      })
+      await updateMediaProgress(
+        item.id,
+        {
+          user_notes: review.trim() === "" ? null : review.trim(),
+          reading_time_minutes: readingTime + sessionMinutes,
+          reading_sessions: newReadingSessions.length > 0 ? newReadingSessions : null,
+        },
+        item.type
+      )
 
       if (sessionMinutes > 0) setReadingTime((prev) => prev + sessionMinutes)
       setSessionMinutes(0)

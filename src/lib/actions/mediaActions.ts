@@ -377,6 +377,27 @@ export async function addMediaToVault(
   }
 }
 
+const SECTION_BY_TYPE: Record<MediaType, string> = {
+  movie: "/movies",
+  series: "/series",
+  book: "/books",
+  recipe: "/recipes",
+}
+
+function revalidateMediaScope(mediaType?: MediaType, id?: string) {
+  if (!mediaType) {
+    revalidatePath("/", "layout")
+    return
+  }
+  const section = SECTION_BY_TYPE[mediaType]
+  revalidatePath("/")
+  revalidatePath(section)
+  if (id) revalidatePath(`${section}/${id}`)
+  revalidatePath("/analytics")
+  revalidatePath("/wrapped")
+  if (mediaType !== "recipe") revalidatePath("/franchises")
+}
+
 /**
  * Creates a new recipe item with manually entered ingredients and instructions.
  * Parses the multi-line textarea values into arrays (one item per line).
@@ -416,17 +437,21 @@ export async function createManualRecipe(formData: FormData): Promise<string> {
   }
 
   const saved = await repo.insert(newItem)
-  revalidatePath("/", "layout")
+  revalidateMediaScope("recipe", saved.id)
   return saved.id
 }
 
 /**
  * Updates fields on an existing vault item and persists them to the database.
  * Auto-fills `start_date` when status changes to "reading"/"watching" and
- * auto-fills `date_completed` when status changes to "read"/"watched" â€”
+ * auto-fills `date_completed` when status changes to "read"/"watched" —
  * only if those dates are not already set.
  */
-export async function updateMediaProgress(id: string, updates: Partial<MediaItem>): Promise<void> {
+export async function updateMediaProgress(
+  id: string,
+  updates: Partial<MediaItem>,
+  mediaType?: MediaType
+): Promise<void> {
   const repo = await getMediaRepository()
 
   const cleanedUpdates = Object.fromEntries(
@@ -454,16 +479,16 @@ export async function updateMediaProgress(id: string, updates: Partial<MediaItem
   }
 
   await repo.update(id, cleanedUpdates)
-  revalidatePath("/", "layout")
+  revalidateMediaScope(mediaType ?? (cleanedUpdates.type as MediaType | undefined), id)
 }
 
 /**
- * Permanently removes an item from the vault and revalidates all cached pages.
+ * Permanently removes an item from the vault and revalidates affected routes.
  */
-export async function deleteMediaFromVault(id: string): Promise<void> {
+export async function deleteMediaFromVault(id: string, mediaType?: MediaType): Promise<void> {
   const repo = await getMediaRepository()
   await repo.delete(id)
-  revalidatePath("/", "layout")
+  revalidateMediaScope(mediaType, id)
 }
 
 /**

@@ -8,7 +8,11 @@ export const dynamic = "force-dynamic"
 import { Suspense, ViewTransition } from "react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { computeVaultStats, getDashboardData } from "@/lib/services/mediaService"
+import {
+  computeVaultStats,
+  getInProgressData,
+  getDashboardShelfData,
+} from "@/lib/services/mediaService"
 import { MediaGrid } from "@/components/media/MediaGrid"
 import { MediaCard } from "@/components/media/MediaCard"
 import { MediaCardSkeleton, Skeleton } from "@/components/ui/Skeleton"
@@ -36,35 +40,38 @@ function SectionTitle({ id, title, note }: { id: string; title: string; note: st
   )
 }
 
-/**
- * Skeleton fallback matching the Home shelf and In Progress focus layout.
- */
-function DashboardSkeleton() {
+function InProgressSkeleton() {
+  return (
+    <ViewTransition exit="vault-skeleton">
+      <section aria-label="Loading active items">
+        <div className="mb-3.5 flex items-baseline gap-2.5">
+          <Skeleton className="h-6 w-28" />
+          <Skeleton className="h-5 w-32" />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[...Array(6)].map((_, index) => (
+            <div
+              key={index}
+              className="border-border bg-surface flex items-center gap-3.5 rounded-xl border p-3"
+            >
+              <Skeleton className="h-20 w-14 shrink-0 rounded-lg" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </ViewTransition>
+  )
+}
+
+function DashboardShelvesSkeleton() {
   return (
     <ViewTransition exit="vault-skeleton">
       <div className="space-y-10">
-        <section aria-label="Loading active items">
-          <div className="mb-3.5 flex items-baseline gap-2.5">
-            <Skeleton className="h-6 w-28" />
-            <Skeleton className="h-5 w-32" />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {[...Array(6)].map((_, index) => (
-              <div
-                key={index}
-                className="border-border bg-surface flex items-center gap-3.5 rounded-xl border p-3"
-              >
-                <Skeleton className="h-20 w-14 shrink-0 rounded-lg" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-16" />
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
         <section aria-label="Loading fresh picks">
           <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-baseline gap-2.5">
@@ -130,48 +137,48 @@ function DashboardSkeleton() {
   )
 }
 
-/**
- * Async content component that loads active queue, favorites, recent items, and totals.
- */
-async function DashboardContent() {
-  const { summaryRows, watchingItems, readingItems, watchedSeries, favoriteItems, recentItems } =
-    await getDashboardData()
-
-  const stats = computeVaultStats(summaryRows)
-  const existingTitles = summaryRows.map((i) => i.title)
-  const tasteHints = favoriteItems.flatMap((i) => i.genres ?? []).slice(0, 10)
-
+async function InProgressSection() {
+  const { watchingItems, readingItems, watchedSeries } = await getInProgressData()
   const newlyAiredWatching = watchedSeries.filter((i) => hasAiredUnwatchedEpisode(i))
-
   const inProgressItems = [...watchingItems, ...newlyAiredWatching, ...readingItems]
     .sort((a, b) => getLastModifiedTime(b) - getLastModifiedTime(a) || a.id.localeCompare(b.id))
     .slice(0, 6)
 
   return (
     <ViewTransition enter="vault-content" default="none">
+      <section aria-labelledby="in-progress-heading">
+        <SectionTitle id="in-progress-heading" title="In Progress" note="currently in rotation" />
+
+        {inProgressItems.length === 0 ? (
+          <div className="border-border bg-surface/60 rounded-xl border px-6 py-8 text-center">
+            <p className="font-handwriting text-accent text-2xl select-none">
+              nothing queued right now
+            </p>
+            <p className="text-muted mt-1 text-xs">
+              Mark a movie, series, or book as watching or reading to keep it handy here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {inProgressItems.map((item, index) => (
+              <MediaCard key={item.id} item={item} variant="focus" priority={index < 3} />
+            ))}
+          </div>
+        )}
+      </section>
+    </ViewTransition>
+  )
+}
+
+async function DashboardShelvesSection() {
+  const { summaryRows, favoriteItems, recentItems } = await getDashboardShelfData()
+  const stats = computeVaultStats(summaryRows)
+  const existingTitles = summaryRows.map((i) => i.title)
+  const tasteHints = favoriteItems.flatMap((i) => i.genres ?? []).slice(0, 10)
+
+  return (
+    <ViewTransition enter="vault-content" default="none">
       <div className="space-y-10">
-        {/* In Progress */}
-        <section aria-labelledby="in-progress-heading">
-          <SectionTitle id="in-progress-heading" title="In Progress" note="currently in rotation" />
-
-          {inProgressItems.length === 0 ? (
-            <div className="border-border bg-surface/60 rounded-xl border px-6 py-8 text-center">
-              <p className="font-handwriting text-accent text-2xl select-none">
-                nothing queued right now
-              </p>
-              <p className="text-muted mt-1 text-xs">
-                Mark a movie, series, or book as watching or reading to keep it handy here.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {inProgressItems.map((item, index) => (
-                <MediaCard key={item.id} item={item} variant="focus" priority={index < 3} />
-              ))}
-            </div>
-          )}
-        </section>
-
         {/* Daily AI Suggestions */}
         <DailySuggestions existingTitles={existingTitles} tasteHints={tasteHints} />
 
@@ -236,7 +243,8 @@ async function DashboardContent() {
 }
 
 /**
- * Renders the main Dashboard page with an isolated Suspense boundary.
+ * Renders the main Dashboard page with independent Suspense boundaries so
+ * above-the-fold In Progress items stream in before lower shelves finish loading.
  */
 export default function DashboardPage() {
   return (
@@ -246,9 +254,14 @@ export default function DashboardPage() {
         accent="personal shelf"
         description="Movies, series, books, and recipes in one place."
       />
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardContent />
-      </Suspense>
+      <div className="space-y-10">
+        <Suspense fallback={<InProgressSkeleton />}>
+          <InProgressSection />
+        </Suspense>
+        <Suspense fallback={<DashboardShelvesSkeleton />}>
+          <DashboardShelvesSection />
+        </Suspense>
+      </div>
     </div>
   )
 }

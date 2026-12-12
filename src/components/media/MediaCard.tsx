@@ -148,11 +148,15 @@ export const MediaCard = memo(function MediaCard({
       setOptimisticItem({ ...optimisticItem, ...patch })
       onOptimisticChange?.({ id: item.id, patch })
       try {
-        await updateMediaProgress(item.id, {
-          episodes_seen: newCount,
-          season_progress: newSeasonProgress,
-          ...(statusChanged ? { status: newStatus } : {}),
-        })
+        await updateMediaProgress(
+          item.id,
+          {
+            episodes_seen: newCount,
+            season_progress: newSeasonProgress,
+            ...(statusChanged ? { status: newStatus } : {}),
+          },
+          item.type
+        )
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Unknown error"
         toast.error("Failed to update progress: " + msg)
@@ -173,7 +177,7 @@ export const MediaCard = memo(function MediaCard({
       setOptimisticItem({ ...optimisticItem, ...patch })
       onOptimisticChange?.({ id: item.id, patch })
       try {
-        await updateMediaProgress(item.id, { status: nextStatus })
+        await updateMediaProgress(item.id, { status: nextStatus }, item.type)
         toast.success(
           nextStatus === "watched" ? "Moved to Watched" : "Moved to Want to Watch"
         )
@@ -191,7 +195,7 @@ export const MediaCard = memo(function MediaCard({
     startTransition(async () => {
       onOptimisticChange?.({ id: item.id, deleted: true })
       try {
-        await deleteMediaFromVault(item.id)
+        await deleteMediaFromVault(item.id, item.type)
         toast.success("Item removed from vault")
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Unknown error"

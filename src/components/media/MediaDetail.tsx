@@ -93,7 +93,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
     const nextStatus = cycle[(currentIndex + 1) % cycle.length] || cycle[0]
     setCurrentStatus(nextStatus)
     try {
-      await updateMediaProgress(item.id, { status: nextStatus })
+      await updateMediaProgress(item.id, { status: nextStatus }, item.type)
       toast.success(`Status updated to ${STATUS_LABELS[nextStatus]}`)
     } catch {
       toast.error("Failed to update status")
@@ -216,7 +216,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
               onClick={async () => {
                 const newFav = !isFavorite
                 setIsFavorite(newFav)
-                await updateMediaProgress(item.id, { is_favorite: newFav })
+                await updateMediaProgress(item.id, { is_favorite: newFav }, item.type)
               }}
               className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-semibold shadow-xs transition-all active:scale-95 ${
                 isFavorite
