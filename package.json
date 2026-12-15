@@ -10,7 +10,8 @@
     "type-check": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "docs": "typedoc"
+    "docs": "typedoc",
+    "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup-supabase.ps1"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

@@ -49,6 +49,7 @@ dist/
 
 # Data pipeline input files (personal data — not committed)
 /data/
+/backups/
 
 # vercel
 .vercel
