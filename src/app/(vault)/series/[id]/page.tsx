@@ -52,8 +52,9 @@ export default async function SeriesDetailPage({ params }: PageProps) {
   }
 
   // Auto-refresh episode/season data from TMDB if older than 24 hours
+  // Pass skipRevalidate since revalidatePath() is unsupported during Server Component render
   if (item.tmdb_id && isSyncStale(item.last_synced_at)) {
-    syncSeriesSeasons(item.id, item.tmdb_id).catch((err) =>
+    syncSeriesSeasons(item.id, item.tmdb_id, { skipRevalidate: true }).catch((err) =>
       console.warn(`[SeriesDetailPage] Auto-sync background failed for ${item.title}:`, err)
     )
   }
