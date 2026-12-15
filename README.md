@@ -11,7 +11,7 @@
 **A personal media management sanctuary for movies, TV series, franchises, books, and recipes.**  
 _Built with clean architecture, cute violet aesthetics, and smart AI data pipelines — all entirely within Next.js._
 
-[Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Setup](#setup) · [Project Structure](#project-structure) · [Database Migrations](#database-migrations)
+[Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Setup](#setup) · [Project Structure](#project-structure) · [Database Backup](#database-backup) · [Database Migrations](#database-migrations)
 
 </div>
 
@@ -208,6 +208,7 @@ moonlit-violet-vault/
 │   │   ├── <a href="src/lib/supabase/">supabase/</a>            # Supabase clients (<a href="src/lib/supabase/server.ts">server.ts</a>, <a href="src/lib/supabase/client.ts">client.ts</a>) &amp; <a href="src/lib/supabase/database.types.ts">database.types.ts</a>
 │   │   └── <a href="src/lib/utils/">utils/</a>               # <a href="src/lib/utils/formatters.ts">formatters.ts</a>, <a href="src/lib/utils/vaultSearch.ts">vaultSearch.ts</a>, <a href="src/lib/utils/randomPickerUtils.ts">randomPickerUtils.ts</a>, <a href="src/lib/utils/franchiseTitle.ts">franchiseTitle.ts</a>
 │   └── <a href="src/proxy.ts">proxy.ts</a>                 # Auth + email whitelist enforcement
+├── <a href="scripts/backup-supabase.ps1">scripts/backup-supabase.ps1</a>  # Local JSON database backup utility (writes to git-ignored backups/)
 ├── <a href="supabase/migrations/">supabase/migrations/</a>         # SQL schemas (<a href="supabase/migrations/001_initial_schema.sql">001_initial_schema</a> through <a href="supabase/migrations/012_preserve_updated_at_on_sync.sql">012_preserve_updated_at_on_sync</a>)
 └── docs/                        # Generated TypeDoc site (<a href="typedoc.json">typedoc.json</a>)
 </pre>
@@ -221,6 +222,23 @@ The Vault automatically keeps media metadata fresh:
 - **Automated Series & Movie Sync**: [`/api/cron/sync-series`](src/app/api/cron/sync-series/route.ts) periodically refreshes TV air dates, next episodes, season progress, and movie director credits via TMDB while preserving `updated_at` so user watch/read order stays intact.
 - **Client Heartbeat Trigger**: [`AutoSyncTrigger`](src/components/layout/AutoSyncTrigger.tsx) fires a low-overhead background ping a few seconds after initial vault load (throttled to once every 12 hours via `localStorage`).
 - **On-Demand Single Refresh**: Refresh individual movies or series directly from their detail pages at any time.
+
+---
+
+## Database Backup
+
+Export a full, lossless JSON snapshot of your entire Vault (`media_items` — movies, series, books, and recipes — plus `franchises`) locally at any time using [`scripts/backup-supabase.ps1`](scripts/backup-supabase.ps1):
+
+```powershell
+npm run backup
+# or run the PowerShell script directly:
+.\scripts\backup-supabase.ps1
+```
+
+- **Requirements:** `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) and `SUPABASE_SERVICE_KEY` set in `.env`.
+- **Output:** Writes a date-stamped UTF-8 JSON file to `backups/moonlit-violet-vault-backup-YYYY-MM-DD.json`.
+- **Git safety:** The `/backups/` folder is ignored in [`.gitignore`](.gitignore) so personal data is never committed.
+- **Built-in help:** Run `Get-Help .\scripts\backup-supabase.ps1 -Full` in PowerShell for script details.
 
 ---
 
