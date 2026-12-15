@@ -21,7 +21,7 @@ _Built with clean architecture, cute violet aesthetics, and smart AI data pipeli
 
 | Feature                                                               | Description                                                                                                                                                                                          |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [**Franchise Sagas**](src/app/%28vault%29/franchises/page.tsx)        | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery & vault linking                                                           |
+| [**Franchise Sagas**](src/app/%28vault%29/franchises/page.tsx)        | Chronological checklists for Marvel, DC, and custom sagas across films, series seasons, and books, with AI title discovery, title + TMDB ID vault linking, persisted checklist toggles & selective series-progress hydration |
 | [**Fresh Picks**](src/components/media/DailySuggestions.tsx)          | 8 daily AI-curated suggestions (2 movies, 2 series, 2 books, and 2 recipes) with cover art, TMDB/Open Library/TheMealDB fallbacks, and one-click Vault add                                           |
 | [**Random Backlog Picker**](src/components/media/RandomPicker.tsx)    | Auto-pick a random Movie, Series, or Book from your Want to Watch / Want to Read lists by length (Short/Medium/Long) via tap or phone shake                                                          |
 | [**Movie Tracker**](src/app/%28vault%29/movies/page.tsx)              | Browse, rate, and filter movies with collapsible tag/genre trays, director tracking & TMDB refresh                                                                                                   |
@@ -202,14 +202,14 @@ moonlit-violet-vault/
 │   │   └── <a href="src/components/ui/">ui/</a>                  # <a href="src/components/ui/Badge.tsx">Badge</a>, <a href="src/components/ui/Skeleton.tsx">Skeleton</a>, <a href="src/components/ui/VaultTooltip.tsx">VaultTooltip</a>, <a href="src/components/ui/ConfirmDialog.tsx">ConfirmDialog</a>
 │   ├── <a href="src/data/franchises/franchiseData.ts">data/franchises/</a>         # Master viewing checklists (MCU, DC) &amp; markdown parsers
 │   ├── <a href="src/lib/">lib/</a>
-│   │   ├── <a href="src/lib/actions/">actions/</a>             # <a href="src/lib/actions/mediaActions.ts">mediaActions</a>, <a href="src/lib/actions/mediaSyncActions.ts">mediaSyncActions</a>, <a href="src/lib/actions/bookActions.ts">bookActions</a>, <a href="src/lib/actions/franchiseQueries.ts">franchiseQueries</a>, <a href="src/lib/actions/franchiseCrudActions.ts">franchiseCrudActions</a>, <a href="src/lib/actions/franchiseSyncActions.ts">franchiseSyncActions</a>, <a href="src/lib/actions/franchiseAiActions.ts">franchiseAiActions</a>, <a href="src/lib/actions/importActions.ts">importActions</a>, <a href="src/lib/actions/suggestionActions.ts">suggestionActions</a>, <a href="src/lib/actions/ocrActions.ts">ocrActions</a>
+│   │   ├── <a href="src/lib/actions/">actions/</a>             # <a href="src/lib/actions/mediaActions.ts">mediaActions</a>, <a href="src/lib/actions/mediaSyncActions.ts">mediaSyncActions</a>, <a href="src/lib/actions/bookActions.ts">bookActions</a>, <a href="src/lib/actions/franchiseHelpers.ts">franchiseHelpers</a>, <a href="src/lib/actions/franchiseQueries.ts">franchiseQueries</a>, <a href="src/lib/actions/franchiseCrudActions.ts">franchiseCrudActions</a>, <a href="src/lib/actions/franchiseSyncActions.ts">franchiseSyncActions</a>, <a href="src/lib/actions/franchiseAiActions.ts">franchiseAiActions</a>, <a href="src/lib/actions/importActions.ts">importActions</a>, <a href="src/lib/actions/suggestionActions.ts">suggestionActions</a>, <a href="src/lib/actions/ocrActions.ts">ocrActions</a>
 │   │   ├── <a href="src/lib/repositories/mediaRepository.ts">repositories/</a>        # Database access (<a href="src/lib/repositories/mediaRepository.ts">mediaRepository.ts</a>)
 │   │   ├── <a href="src/lib/services/mediaService.ts">services/</a>            # Business logic (<a href="src/lib/services/mediaService.ts">mediaService.ts</a>)
 │   │   ├── <a href="src/lib/supabase/">supabase/</a>            # Supabase clients (<a href="src/lib/supabase/server.ts">server.ts</a>, <a href="src/lib/supabase/client.ts">client.ts</a>) &amp; <a href="src/lib/supabase/database.types.ts">database.types.ts</a>
 │   │   └── <a href="src/lib/utils/">utils/</a>               # <a href="src/lib/utils/formatters.ts">formatters.ts</a>, <a href="src/lib/utils/vaultSearch.ts">vaultSearch.ts</a>, <a href="src/lib/utils/randomPickerUtils.ts">randomPickerUtils.ts</a>, <a href="src/lib/utils/franchiseTitle.ts">franchiseTitle.ts</a>
 │   └── <a href="src/proxy.ts">proxy.ts</a>                 # Auth + email whitelist enforcement
 ├── <a href="scripts/backup-supabase.ps1">scripts/backup-supabase.ps1</a>  # Local JSON database backup utility (writes to git-ignored backups/)
-├── <a href="supabase/migrations/">supabase/migrations/</a>         # SQL schemas (<a href="supabase/migrations/001_initial_schema.sql">001_initial_schema</a> through <a href="supabase/migrations/012_preserve_updated_at_on_sync.sql">012_preserve_updated_at_on_sync</a>)
+├── <a href="supabase/migrations/">supabase/migrations/</a>         # SQL schemas (<a href="supabase/migrations/001_initial_schema.sql">001_initial_schema</a> through <a href="supabase/migrations/013_fix_updated_at_trigger_for_franchises.sql">013_fix_updated_at_trigger_for_franchises</a>)
 └── docs/                        # Generated TypeDoc site (<a href="typedoc.json">typedoc.json</a>)
 </pre>
 
@@ -318,6 +318,10 @@ Seeds default franchise checklists into the `franchises` table.
 ### [`012_preserve_updated_at_on_sync.sql`](supabase/migrations/012_preserve_updated_at_on_sync.sql)
 
 Updates `update_updated_at_column()` so background TMDB syncs that update `last_synced_at` and explicitly pass the existing `updated_at` preserve user interaction order on the In Progress shelf.
+
+### [`013_fix_updated_at_trigger_for_franchises.sql`](supabase/migrations/013_fix_updated_at_trigger_for_franchises.sql)
+
+Nests the `TG_TABLE_NAME = 'media_items'` check inside `update_updated_at_column()` so updates to `public.franchises` (which has no `last_synced_at` column) do not fail with PostgreSQL error `42703`.
 
 ---
 
