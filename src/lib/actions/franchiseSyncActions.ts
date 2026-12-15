@@ -21,6 +21,7 @@ import {
   loadFranchiseRow,
   persistFranchiseItems,
   buildVaultLookupMap,
+  findVaultMatch,
   fetchTmdbMetadata,
   fetchManualLinkMetadata,
   type TmdbSearchResultItem,
@@ -90,9 +91,8 @@ export async function enrichAllFranchiseItemsAction(universe?: string): Promise<
 
       for (let i = 0; i < catalogItems.length; i++) {
         const item = catalogItems[i]
-        const norm = normalizeTitle(item.title)
         const mediaType = resolveFranchiseMediaType(item.type)
-        const vaultMatch = vaultMap.get(`${mediaType}:${norm}`) || vaultMap.get(norm)
+        const vaultMatch = findVaultMatch(vaultMap, item, mediaType)
 
         // Enrich if missing metadata in checklist OR in vault
         const needsChecklistEnrich =
@@ -474,7 +474,7 @@ export async function populateFranchiseToVaultAction(universe: string): Promise<
       const item = catalog[i]
       const norm = normalizeTitle(item.title)
       const mediaType = resolveFranchiseMediaType(item.type)
-      const matched = existingMap.get(`${mediaType}:${norm}`) || existingMap.get(norm)
+      const matched = findVaultMatch(existingMap, item, mediaType)
 
       // Prevent creating multiple vault items for different seasons of the same TV show
       if (mediaType === "series") {
@@ -638,5 +638,30 @@ export async function toggleVaultItemWatchedAction(
   } catch (err) {
     console.error("[toggleVaultItemWatchedAction] Error:", err)
     return { success: false, newStatus: newWatched ? "watched" : "want_to_watch" }
+  }
+}
+
+/**
+ * Persists a watched toggle directly on a franchise checklist item in Supabase
+ * for entries that are not yet linked to a personal Vault record.
+ */
+export async function toggleFranchiseItemWatchedAction(
+  universe: string,
+  itemId: string,
+  newWatched: boolean
+): Promise<{ success: boolean }> {
+  try {
+    const supabase = await createClient()
+    const row = await loadFranchiseRow(supabase as any, universe)
+    if (!row || !Array.isArray(row.items)) return { success: false }
+
+    const updatedItems = (row.items as FranchiseItem[]).map((item) =>
+      item.id === itemId ? { ...item, watched: newWatched } : item
+    )
+    await persistFranchiseItems(supabase as any, universe, updatedItems)
+    return { success: true }
+  } catch (err) {
+    console.error("[toggleFranchiseItemWatchedAction] Error:", err)
+    return { success: false }
   }
 }

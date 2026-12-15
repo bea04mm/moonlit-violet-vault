@@ -16,6 +16,7 @@ import {
   loadFranchiseRow,
   mapRowToFranchiseSummary,
   buildVaultLookupMap,
+  hydrateMatchedSeriesProgress,
   mergeCatalogWithVault,
   type FranchiseSummary,
   type FranchiseVaultItem,
@@ -48,7 +49,8 @@ export async function getAllFranchisesAction(): Promise<FranchiseSummary[]> {
 }
 
 /**
- * Loads all franchises and vault items in 2 parallel queries (no N+1) for the Franchises hub.
+ * Loads all franchises and lightweight Vault items in parallel, then selectively hydrates
+ * `season_progress` only for matched franchise series for the Franchises hub.
  */
 export async function getFranchisesHubData() {
   try {
@@ -67,17 +69,22 @@ export async function getFranchisesHubData() {
     const seenIds = new Set<string>()
     const seenNames = new Set<string>()
 
-    return data
-      .filter((row: any) => {
-        const nameKey = String(row.name || "")
-          .trim()
-          .toLowerCase()
-        if (seenIds.has(row.id) || seenNames.has(nameKey)) return false
-        seenIds.add(row.id)
-        seenNames.add(nameKey)
-        return true
-      })
-      .map((row: any) => {
+    const uniqueRows = data.filter((row: any) => {
+      const nameKey = String(row.name || "")
+        .trim()
+        .toLowerCase()
+      if (seenIds.has(row.id) || seenNames.has(nameKey)) return false
+      seenIds.add(row.id)
+      seenNames.add(nameKey)
+      return true
+    })
+
+    const allCatalogItems: FranchiseItem[] = uniqueRows.flatMap((row: any) =>
+      Array.isArray(row.items) ? row.items : []
+    )
+    await hydrateMatchedSeriesProgress(supabase, allCatalogItems, vaultMap)
+
+    return uniqueRows.map((row: any) => {
         const summary = mapRowToFranchiseSummary(row)
         const catalogItems: FranchiseItem[] = Array.isArray(row.items) ? row.items : []
         const { items, inVaultCount } = mergeCatalogWithVault(catalogItems, vaultMap)
@@ -100,7 +107,8 @@ export async function getFranchisesHubData() {
 }
 
 /**
- * Loads franchise catalog for the given universe, merged with live vault items.
+ * Loads the franchise catalog for the given universe, merges with lightweight Vault records,
+ * and selectively hydrates `season_progress` for matched series.
  */
 export async function getFranchiseItemsWithVault(universe: string): Promise<{
   items: FranchiseVaultItem[]
@@ -131,6 +139,7 @@ export async function getFranchiseItemsWithVault(universe: string): Promise<{
     }
 
     const vaultMap = buildVaultLookupMap(allVaultItems)
+    await hydrateMatchedSeriesProgress(supabase, catalogItems, vaultMap)
     const { items, inVaultCount } = mergeCatalogWithVault(catalogItems, vaultMap)
 
     return {

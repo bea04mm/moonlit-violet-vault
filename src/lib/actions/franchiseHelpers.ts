@@ -23,8 +23,13 @@ export const GEMINI_MODELS = [
   "gemini-flash-latest",
 ] as const
 
+/**
+ * Lightweight column projection for franchise Vault matching.
+ * Intentionally excludes `season_progress` (which can exceed 25 MB across all series);
+ * call {@link hydrateMatchedSeriesProgress} to fetch `season_progress` only for matched shows.
+ */
 export const FRANCHISE_VAULT_COLUMNS =
-  "id, type, title, status, cover_url, season_progress, runtime_minutes, episode_count, tmdb_id, google_books_id, total_pages"
+  "id, type, title, status, cover_url, runtime_minutes, episode_count, tmdb_id, google_books_id, total_pages"
 
 export interface FranchiseSummary {
   id: string
@@ -179,16 +184,77 @@ export function mapRowToFranchiseSummary(d: any): FranchiseSummary {
   }
 }
 
+/**
+ * Builds a lookup map indexing Vault items by `type:normalizedTitle`,
+ * `type:tmdb:<tmdbId>` (when present), and bare `normalizedTitle`.
+ */
 export function buildVaultLookupMap(vaultItems: MediaItem[]): Map<string, MediaItem> {
   const vaultMap = new Map<string, MediaItem>()
   vaultItems.forEach((v) => {
     const norm = normalizeTitle(v.title)
     vaultMap.set(`${v.type}:${norm}`, v)
+    if (v.tmdb_id) vaultMap.set(`${v.type}:tmdb:${v.tmdb_id}`, v)
     if (!vaultMap.has(norm)) vaultMap.set(norm, v)
   })
   return vaultMap
 }
 
+/**
+ * Resolves a franchise checklist item to its matching Vault record.
+ * Precedence: exact `type:title` -> `type:tmdb:<id>` fallback -> bare `title` fallback.
+ */
+export function findVaultMatch(
+  vaultMap: Map<string, MediaItem>,
+  item: Pick<FranchiseItem, "title" | "tmdbId">,
+  mediaType: MediaType
+): MediaItem | undefined {
+  const norm = normalizeTitle(item.title)
+  return (
+    vaultMap.get(`${mediaType}:${norm}`) ||
+    (item.tmdbId ? vaultMap.get(`${mediaType}:tmdb:${item.tmdbId}`) : undefined) ||
+    vaultMap.get(norm)
+  )
+}
+
+/**
+ * Fetches `season_progress` only for series matched in the given catalog(s),
+ * avoiding downloading tens of megabytes of episode JSON for unrelated Vault shows.
+ */
+export async function hydrateMatchedSeriesProgress(
+  supabase: any,
+  catalogItems: FranchiseItem[],
+  vaultMap: Map<string, MediaItem>
+): Promise<void> {
+  const matchedById = new Map<string, MediaItem>()
+  for (const cat of catalogItems) {
+    const vaultType = resolveFranchiseMediaType(cat.type)
+    if (vaultType !== "series") continue
+    const match = findVaultMatch(vaultMap, cat, vaultType)
+    if (match && match.type === "series" && !match.season_progress) {
+      matchedById.set(match.id, match)
+    }
+  }
+
+  const ids = Array.from(matchedById.keys())
+  if (ids.length === 0) return
+
+  const { data } = await supabase
+    .from("media_items")
+    .select("id, season_progress")
+    .in("id", ids)
+
+  if (!Array.isArray(data)) return
+  for (const row of data) {
+    const target = matchedById.get(row.id)
+    if (target) target.season_progress = row.season_progress
+  }
+}
+
+/**
+ * Merges static/DB franchise catalog entries with live Vault status, posters, runtimes,
+ * and per-season watched state. Call {@link hydrateMatchedSeriesProgress} beforehand
+ * when `vaultMap` was built from {@link FRANCHISE_VAULT_COLUMNS}.
+ */
 export function mergeCatalogWithVault(
   catalogItems: FranchiseItem[],
   vaultMap: Map<string, MediaItem>
@@ -196,9 +262,8 @@ export function mergeCatalogWithVault(
   let inVaultCount = 0
 
   const items: FranchiseVaultItem[] = catalogItems.map((cat) => {
-    const norm = normalizeTitle(cat.title)
     const vaultType = resolveFranchiseMediaType(cat.type)
-    const vaultMatch = vaultMap.get(`${vaultType}:${norm}`) || vaultMap.get(norm)
+    const vaultMatch = findVaultMatch(vaultMap, cat, vaultType)
     const seasonNum = extractSeasonNumber(cat.type)
 
     if (vaultMatch) {

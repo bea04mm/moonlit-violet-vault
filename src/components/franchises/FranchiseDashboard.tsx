@@ -21,6 +21,7 @@ import {
   populateFranchiseToVaultAction,
   enrichAllFranchiseItemsAction,
   toggleVaultItemWatchedAction,
+  toggleFranchiseItemWatchedAction,
 } from "@/lib/actions/franchiseSyncActions"
 import {
   addAiProjectToVaultAction,
@@ -269,25 +270,27 @@ export function FranchiseDashboard({
         ),
       }))
 
-      if (item.inVault && item.vaultId) {
-        startTransition(async () => {
-          const res = await toggleVaultItemWatchedAction(
-            item.vaultId!,
-            newWatched,
-            item.vaultType,
-            item.seasonNumber
-          )
-          if (!res.success) {
-            toast.error("Failed to update vault status")
-            setItems((prev) => ({
-              ...prev,
-              [universe]: prev[universe].map((i) =>
-                i.id === item.id ? { ...i, watched: item.watched } : i
-              ),
-            }))
-          }
-        })
-      }
+      startTransition(async () => {
+        const res =
+          item.inVault && item.vaultId
+            ? await toggleVaultItemWatchedAction(
+                item.vaultId,
+                newWatched,
+                item.vaultType,
+                item.seasonNumber
+              )
+            : await toggleFranchiseItemWatchedAction(universe, item.id, newWatched)
+
+        if (!res.success) {
+          toast.error("Failed to update watched status")
+          setItems((prev) => ({
+            ...prev,
+            [universe]: prev[universe].map((i) =>
+              i.id === item.id ? { ...i, watched: item.watched } : i
+            ),
+          }))
+        }
+      })
     },
     [universe]
   )
