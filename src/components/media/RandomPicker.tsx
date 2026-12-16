@@ -2,6 +2,7 @@
  * Random backlog picker modal & global shake-to-pick listener.
  * Selects a random Movie (Want to Watch), Series (Want to Watch), or Book (Want to Read)
  * from the user's vault with type & length filters (persisted in localStorage) via button tap or mobile shake gesture.
+ * The motion-sensor grant is also persisted so shake-to-pick stays enabled across app launches.
  *
  * @packageDocumentation
  */
@@ -33,6 +34,7 @@ import {
 } from "@/lib/utils/randomPickerUtils"
 
 const emptySubscribe = () => () => {}
+const MOTION_GRANTED_KEY = "random-picker-motion-granted"
 
 /**
  * Renders the "Pick for me" header button, listens for phone shakes globally,
@@ -50,7 +52,10 @@ export function RandomPicker() {
   const [filter, setFilter] = useState<FilterType>(() => getDefaultFilter(pathname))
   const [lengthFilter, setLengthFilter] = useState<LengthFilter>("any")
   const [picked, setPicked] = useState<MediaItem | null>(null)
-  const [motionGranted, setMotionGranted] = useState(false)
+  // Remember the grant so Android doesn't ask again on every app launch
+  const [motionGranted, setMotionGranted] = useState(
+    () => typeof window !== "undefined" && localStorage.getItem(MOTION_GRANTED_KEY) === "1"
+  )
 
   const isTouchDevice = useSyncExternalStore(
     emptySubscribe,
@@ -163,6 +168,7 @@ export function RandomPicker() {
     try {
       const result = await dme.requestPermission()
       if (result === "granted") {
+        localStorage.setItem(MOTION_GRANTED_KEY, "1")
         setMotionGranted(true)
         toast.success("Shake-to-pick enabled! Shake your phone anytime.")
       } else {
@@ -174,7 +180,7 @@ export function RandomPicker() {
   }
 
   useEffect(() => {
-    if (needsMotionPermission && !motionGranted) return
+    if (needsMotionPermission) return
     const onDeviceMotion = (event: DeviceMotionEvent) => {
       const acc = event.accelerationIncludingGravity ?? event.acceleration
       if (!acc || acc.x === null || acc.y === null || acc.z === null) return
