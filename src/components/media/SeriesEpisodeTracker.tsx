@@ -19,7 +19,7 @@ export interface SeriesEpisodeTrackerProps {
   initialEpisodeCount: number
   status: MediaStatus
   onStatusChange: (status: MediaStatus) => void
-  onCommit: (updates: Partial<MediaItem>) => void | Promise<void>
+  onCommit: (updates: Partial<MediaItem>) => unknown
 }
 
 export function SeriesEpisodeTracker({

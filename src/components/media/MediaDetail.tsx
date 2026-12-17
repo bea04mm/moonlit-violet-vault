@@ -95,6 +95,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
     try {
       await updateMediaProgress(item.id, { status: nextStatus }, item.type)
       toast.success(`Status updated to ${STATUS_LABELS[nextStatus]}`)
+      router.refresh()
     } catch {
       toast.error("Failed to update status")
       setCurrentStatus(currentStatus)
@@ -360,10 +361,11 @@ export function MediaDetail({ item }: MediaDetailProps) {
             )}
 
             {/* Unified Progress Strip */}
-            {((item.type === "book" && (item.pages_read > 0 || item.reading_time_minutes > 0)) ||
+            {((item.type === "book" &&
+              (item.pages_read > 0 || (item.total_pages ?? 0) > 0 || item.reading_time_minutes > 0)) ||
               item.type === "series") && (
               <div className="border-border bg-surface/85 divide-border mt-2 grid grid-cols-2 divide-x divide-y rounded-xl border sm:inline-grid sm:auto-cols-fr sm:grid-flow-col sm:divide-y-0">
-                {item.type === "book" && item.pages_read > 0 && (
+                {item.type === "book" && (item.pages_read > 0 || (item.total_pages ?? 0) > 0) && (
                   <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
                     <span className="text-muted mb-0.5 text-xs font-medium">Pages read</span>
                     <span className="text-heading font-mono text-xl font-bold">{item.pages_read}</span>
@@ -372,11 +374,21 @@ export function MediaDetail({ item }: MediaDetailProps) {
                     )}
                   </div>
                 )}
+                {item.type === "book" && item.total_pages && item.total_pages > 0 && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
+                    <span className="text-muted mb-0.5 text-xs font-medium">Progress</span>
+                    <span className="text-heading font-mono text-xl font-bold">
+                      {Math.min(100, Math.round((item.pages_read / item.total_pages) * 100))}%
+                    </span>
+                  </div>
+                )}
                 {item.type === "book" && item.reading_time_minutes > 0 && (
                   <div className="flex flex-col items-center justify-center px-5 py-3 text-center">
                     <span className="text-muted mb-0.5 text-xs font-medium">Reading time</span>
                     <span className="text-heading font-mono text-xl font-bold">
-                      {item.reading_time_minutes}m
+                      {item.reading_time_minutes >= 60
+                        ? `${Math.floor(item.reading_time_minutes / 60)}h ${item.reading_time_minutes % 60}m`
+                        : `${item.reading_time_minutes}m`}
                     </span>
                   </div>
                 )}
@@ -543,7 +555,9 @@ export function MediaDetail({ item }: MediaDetailProps) {
                           </span>
                         </div>
                         <div className="border-border relative ml-3 space-y-4 border-l">
-                          {item.reading_sessions.map((session: ReadingSession, index: number) => (
+                          {[...item.reading_sessions]
+                            .reverse()
+                            .map((session: ReadingSession, index: number) => (
                             <div key={session.id || index} className="relative pl-6">
                               <div className="bg-primary absolute top-3.5 -left-1.25 h-2.5 w-2.5 rounded-full" />
                               <div className="bg-surface border-border rounded-xl border p-3.5 shadow-sm">

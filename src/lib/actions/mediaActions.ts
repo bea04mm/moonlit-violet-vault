@@ -443,9 +443,9 @@ export async function createManualRecipe(formData: FormData): Promise<string> {
 
 /**
  * Updates fields on an existing vault item and persists them to the database.
- * Auto-fills `start_date` when status changes to "reading"/"watching" and
- * auto-fills `date_completed` when status changes to "read"/"watched" —
- * only if those dates are not already set.
+ * Auto-fills `start_date` when status changes to "reading"/"watching",
+ * auto-fills `date_completed` when status changes to "read"/"watched" (only if unset),
+ * and completes `pages_read` to `total_pages` when a book is marked "read".
  */
 export async function updateMediaProgress(
   id: string,
@@ -465,8 +465,10 @@ export async function updateMediaProgress(
   const needsCompletedDate =
     (cleanedUpdates.status === "read" || cleanedUpdates.status === "watched") &&
     !cleanedUpdates.date_completed
+  const needsBookPagesComplete =
+    cleanedUpdates.status === "read" && cleanedUpdates.pages_read === undefined
 
-  if (needsStartDate || needsCompletedDate) {
+  if (needsStartDate || needsCompletedDate || needsBookPagesComplete) {
     const currentItem = await repo.findById(id)
     if (currentItem) {
       if (needsStartDate && !currentItem.start_date) {
@@ -474,6 +476,14 @@ export async function updateMediaProgress(
       }
       if (needsCompletedDate && !currentItem.date_completed) {
         cleanedUpdates.date_completed = new Date().toISOString()
+      }
+      if (
+        needsBookPagesComplete &&
+        currentItem.type === "book" &&
+        currentItem.total_pages &&
+        currentItem.pages_read < currentItem.total_pages
+      ) {
+        cleanedUpdates.pages_read = currentItem.total_pages
       }
     }
   }

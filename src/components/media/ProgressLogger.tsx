@@ -2,13 +2,14 @@
  * @module
  *
  * Progress tracking panel shown in the "Log Progress" tab of the media detail page.
- * All fields auto-save on blur or change (except the review textarea which requires
- * explicit "Save Notes" because the user may type for a while before wanting to save).
+ * Status, rating, tags, dates, and media-specific progress auto-save on change/blur,
+ * while the review textarea saves explicitly via "Save Notes" and book reading sessions
+ * are logged, edited, and deleted inside `BookProgressPanel`.
  *
  * Supported tracking per media type:
  *  - Movies: status, rating, runtime, review, tags, dates.
  *  - Series: status, rating, episode guide with per-episode watched toggles, review, tags, dates.
- *  - Books: status, rating, pages read, reading timer, session notes, review, tags, dates.
+ *  - Books: status, rating, progress bar & quick page increments, reading timer, inline-editable session journal, review, tags, dates.
  *  - Recipes: status, rating, review, tags.
  */
 "use client"
@@ -55,9 +56,17 @@ export function ProgressLogger({
   const [localStatus, setLocalStatus] = useState<MediaStatus>(item.status)
   const status = controlledStatus ?? localStatus
 
+  const todayIso = () => dayjs().format("YYYY-MM-DD")
+
   const updateStatus = (newStatus: MediaStatus) => {
     setLocalStatus(newStatus)
     onStatusChange?.(newStatus)
+    if ((newStatus === "reading" || newStatus === "watching") && !startDate) {
+      setStartDate(todayIso())
+    }
+    if ((newStatus === "read" || newStatus === "watched") && !endDate) {
+      setEndDate(todayIso())
+    }
   }
 
   // Local state for edits
@@ -78,9 +87,6 @@ export function ProgressLogger({
   }, [])
 
   // Progress state
-  const [pagesRead, setPagesRead] = useState<number>(item.pages_read || 0)
-  const [readingTime, setReadingTime] = useState<number>(item.reading_time_minutes || 0)
-  const [sessionMinutes, setSessionMinutes] = useState<number>(0)
   const [runtimeMinutes, setRuntimeMinutes] = useState<number>(item.runtime_minutes || 0)
 
   // Journal State
@@ -90,21 +96,18 @@ export function ProgressLogger({
   const [endDate, setEndDate] = useState<string>(
     item.date_completed ? item.date_completed.substring(0, 10) : ""
   )
-  const [sessionNotes, setSessionNotes] = useState<string>("")
 
-  /**
-   * Boolean flag indicating whether there are unsaved local edits to the review, session notes, or timer.
-   */
-  const hasUnsavedNotes =
-    review !== (item.user_notes || "") || sessionNotes.trim() !== "" || sessionMinutes > 0
+  const hasUnsavedNotes = review !== (item.user_notes || "")
 
   // --- Auto-Save Helpers ---
-  async function commitUpdate(updates: Partial<MediaItem>) {
+  async function commitUpdate(updates: Partial<MediaItem>): Promise<boolean> {
     try {
       await updateMediaProgress(item.id, updates, item.type)
+      return true
     } catch (error) {
       console.error("Failed to auto-save:", error)
       toast.error("Failed to auto-save progress.")
+      return false
     }
   }
 
@@ -112,34 +115,11 @@ export function ProgressLogger({
   async function handleSaveNotes() {
     setIsSavingNotes(true)
     try {
-      let newReadingSessions = item.reading_sessions || []
-      if (item.type === "book" && (sessionMinutes > 0 || sessionNotes.trim() !== "")) {
-        const pagesDelta = Math.max(0, pagesRead - (item.pages_read || 0))
-        newReadingSessions = [
-          ...newReadingSessions,
-          {
-            id: crypto.randomUUID(),
-            date: new Date().toISOString(),
-            minutes: sessionMinutes,
-            pages_read: pagesDelta,
-            notes: sessionNotes.trim(),
-          },
-        ]
-      }
-
       await updateMediaProgress(
         item.id,
-        {
-          user_notes: review.trim() === "" ? null : review.trim(),
-          reading_time_minutes: readingTime + sessionMinutes,
-          reading_sessions: newReadingSessions.length > 0 ? newReadingSessions : null,
-        },
+        { user_notes: review.trim() === "" ? null : review.trim() },
         item.type
       )
-
-      if (sessionMinutes > 0) setReadingTime((prev) => prev + sessionMinutes)
-      setSessionMinutes(0)
-      setSessionNotes("")
       toast.success("Notes saved successfully!")
     } catch {
       toast.error("Failed to save notes. Please try again.")
@@ -343,15 +323,7 @@ export function ProgressLogger({
       {/* Type-Specific Logging */}
       {item.type === "book" && (
         <BookProgressPanel
-          itemId={item.id}
-          pagesRead={pagesRead}
-          onPagesReadChange={setPagesRead}
-          initialTotalPages={item.total_pages || 0}
-          readingTime={readingTime}
-          sessionMinutes={sessionMinutes}
-          onSessionMinutesChange={setSessionMinutes}
-          sessionNotes={sessionNotes}
-          onSessionNotesChange={setSessionNotes}
+          item={item}
           status={status}
           onStatusChange={updateStatus}
           onCommit={commitUpdate}
