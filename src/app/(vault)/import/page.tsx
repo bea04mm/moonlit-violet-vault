@@ -3,6 +3,7 @@
 import { useState } from "react"
 import dynamic from "next/dynamic"
 import { PageHeader } from "@/components/layout/PageHeader"
+import { Skeleton } from "@/components/ui/Skeleton"
 import FileUploadIcon from "@mui/icons-material/FileUpload"
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera"
 import LiveTvIcon from "@mui/icons-material/LiveTv"
@@ -12,8 +13,14 @@ type ImportTabId = "watchlist" | "goodreads" | "ocr" | "duplicates"
 
 function TabLoadingSkeleton() {
   return (
-    <div className="bg-surface border-border flex min-h-56 animate-pulse items-center justify-center rounded-xl border p-8">
-      <span className="text-muted text-xs">Loading importer...</span>
+    <div
+      className="bg-surface border-border flex min-h-56 flex-col items-center justify-center gap-3 rounded-xl border p-8"
+      aria-label="Loading importer"
+    >
+      <Skeleton className="h-12 w-12 rounded-xl" />
+      <Skeleton className="h-5 w-36" />
+      <Skeleton className="h-3.5 w-64 max-w-full" />
+      <Skeleton className="mt-2 h-9 w-32 rounded-xl" />
     </div>
   )
 }

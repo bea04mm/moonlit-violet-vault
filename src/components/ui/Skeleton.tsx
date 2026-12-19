@@ -5,6 +5,7 @@
  */
 import { ViewTransition } from "react"
 import { PageHeader } from "@/components/layout/PageHeader"
+import type { MediaType } from "@/lib/supabase/database.types"
 
 /**
  * The properties available to customize a generic Skeleton.
@@ -321,17 +322,105 @@ export function AnalyticsSkeleton() {
 }
 
 /**
+ * Loading skeleton matching the interactive Book Reading Hub card.
+ */
+export function BookProgressHubSkeleton() {
+  return (
+    <div className="border-border bg-surface/90 space-y-3.5 rounded-2xl border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <Skeleton className="h-7 w-14" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-4 w-14" />
+          <Skeleton className="h-6 w-12 rounded-md" />
+        </div>
+      </div>
+      <Skeleton className="h-2.5 w-full rounded-full" />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Skeleton className="h-8 w-24 rounded-lg" />
+        <Skeleton className="h-8 w-11 rounded-lg" />
+        <Skeleton className="h-8 w-11 rounded-lg" />
+        <Skeleton className="h-8 w-11 rounded-lg" />
+        <Skeleton className="h-8 w-14 rounded-lg" />
+      </div>
+      <div className="border-border flex items-center justify-between border-t pt-3">
+        <Skeleton className="h-9 w-32 rounded-xl" />
+        <Skeleton className="h-9 w-28 rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Loading skeleton matching the Book Reading Journal timeline.
+ */
+export function BookJournalSkeleton() {
+  return (
+    <div className="border-border relative ml-3 space-y-4 border-l">
+      {[...Array(3)].map((_, i) => (
+        <div key={i} className="relative pl-6">
+          <div className="bg-surface-elevated border-border absolute top-3.5 -left-1.25 h-2.5 w-2.5 rounded-full border" />
+          <div className="bg-surface border-border space-y-2 rounded-xl border p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-4 w-32" />
+              <div className="flex items-center gap-1.5">
+                <Skeleton className="h-5 w-16 rounded-full" />
+                <Skeleton className="h-5 w-12 rounded-full" />
+              </div>
+            </div>
+            <Skeleton className="h-3.5 w-4/5" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Loading skeleton matching the Series Episode Guide accordion inside ProgressLogger.
+ */
+export function SeriesEpisodeTrackerSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="border-border flex items-center justify-between gap-2 border-b pb-2.5">
+        <div className="flex items-baseline gap-2">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-4 w-16" />
+        </div>
+        <Skeleton className="h-4 w-12" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {[...Array(3)].map((_, i) => (
+          <div
+            key={i}
+            className="bg-surface-elevated/35 border-border flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3"
+          >
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-5 w-16 rounded-md" />
+              </div>
+              <Skeleton className="h-1 w-full max-w-48 rounded-full" />
+            </div>
+            <Skeleton className="h-5 w-12 rounded-md" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Loading skeleton matching MediaDetail across movies, series, books, and recipes.
  */
-export function MediaDetailSkeleton({
-  showProgressStrip = true,
-  showRuntimeBadge = false,
-  showRefreshButton = false,
-}: {
-  showProgressStrip?: boolean
-  showRuntimeBadge?: boolean
-  showRefreshButton?: boolean
-} = {}) {
+export function MediaDetailSkeleton({ type = "series" }: { type?: MediaType } = {}) {
+  const isBook = type === "book"
+  const isMovie = type === "movie"
+  const isSeries = type === "series"
+  const isRecipe = type === "recipe"
+
   return (
     <ViewTransition exit="vault-skeleton">
       <div
@@ -340,7 +429,10 @@ export function MediaDetailSkeleton({
       >
         <div className="flex w-full items-center justify-between">
           <Skeleton className="h-8 w-20 rounded-lg" />
-          <Skeleton className="h-8 w-24 rounded-lg" />
+          <div className="flex items-center gap-2">
+            {isRecipe && <Skeleton className="h-8 w-28 rounded-lg" />}
+            <Skeleton className="h-8 w-24 rounded-lg" />
+          </div>
         </div>
 
         <div className="flex w-full flex-col items-start gap-8 md:flex-row lg:gap-16">
@@ -351,16 +443,16 @@ export function MediaDetailSkeleton({
               <Skeleton className="h-6 w-16 rounded-full" />
             </div>
             <Skeleton className="h-10 w-full rounded-xl" />
-            <Skeleton className="h-9 w-full rounded-xl" />
-            {showRefreshButton && <Skeleton className="h-9 w-full rounded-xl" />}
+            {!isRecipe && <Skeleton className="h-9 w-full rounded-xl" />}
+            {isMovie && <Skeleton className="h-9 w-full rounded-xl" />}
           </div>
 
           <div className="flex w-full flex-1 flex-col gap-6">
             <div className="space-y-3">
               <Skeleton className="h-10 w-3/4 rounded-xl" />
               <div className="flex flex-wrap gap-3">
-                <Skeleton className="h-6 w-14 rounded-md" />
-                {showRuntimeBadge && <Skeleton className="h-6 w-16 rounded-md" />}
+                {!isRecipe && <Skeleton className="h-6 w-14 rounded-md" />}
+                {isMovie && <Skeleton className="h-6 w-16 rounded-md" />}
                 <Skeleton className="h-6 w-40 rounded-md" />
               </div>
             </div>
@@ -371,7 +463,9 @@ export function MediaDetailSkeleton({
               ))}
             </div>
 
-            {showProgressStrip && (
+            {isBook && <BookProgressHubSkeleton />}
+
+            {isSeries && (
               <div className="border-border bg-surface divide-border grid grid-cols-2 divide-x divide-y rounded-xl border sm:inline-grid sm:auto-cols-fr sm:grid-flow-col sm:divide-y-0">
                 {[...Array(3)].map((_, i) => (
                   <div
@@ -388,8 +482,9 @@ export function MediaDetailSkeleton({
             )}
 
             <div className="border-border flex gap-6 border-b pb-3">
-              <Skeleton className="h-4 w-28" />
               <Skeleton className="h-4 w-24" />
+              {isBook && <Skeleton className="h-4 w-20" />}
+              {!isRecipe && <Skeleton className="h-4 w-28" />}
             </div>
 
             <div className="space-y-2.5">
