@@ -1,178 +1,166 @@
 /**
  * @module
  *
- * Live stopwatch component for tracking reading sessions.
- * The start time is persisted in `localStorage` keyed by item ID so the timer
- * survives page refreshes and browser restarts. When stopped, the elapsed
- * minutes are passed back to the parent (ProgressLogger) via `onStop`.
- * Rounds up to at least 1 minute so very short sessions are still counted.
+ * Live stopwatch component for tracking reading sessions with start, pause,
+ * resume, discard, and finish controls. Timer state is persisted in
+ * `localStorage` keyed by item ID so active or paused sessions survive reloads.
  */
 "use client"
 
 import { useState, useEffect } from "react"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import PlayArrowIcon from "@mui/icons-material/PlayArrow"
-import StopIcon from "@mui/icons-material/Stop"
+import PauseIcon from "@mui/icons-material/Pause"
+import CheckIcon from "@mui/icons-material/Check"
+import CloseIcon from "@mui/icons-material/Close"
 
-/**
- * Props for ReadingTimer.
- */
+/** Props for {@link ReadingTimer}. */
 export interface ReadingTimerProps {
-  /**
-   * UUID of the book being read — used as part of the localStorage key.
-   */
+  /** UUID of the book being read — used as part of the localStorage key. */
   itemId: string
-  /**
-   * Called when the user stops the timer.
-   * @param minutes - Elapsed reading time in whole minutes (minimum 1).
-   */
+  /** Called when the user finishes a timed session (minimum 1 minute). */
   onStop: (minutes: number) => void
 }
 
+interface StoredTimerState {
+  startedAt: number | null
+  accumulatedMs: number
+}
+
+function readTimerState(key: string): StoredTimerState {
+  if (typeof window === "undefined") return { startedAt: null, accumulatedMs: 0 }
+  const raw = localStorage.getItem(key)
+  if (!raw) return { startedAt: null, accumulatedMs: 0 }
+  try {
+    const parsed = JSON.parse(raw)
+    if (typeof parsed === "number") return { startedAt: parsed, accumulatedMs: 0 }
+    return {
+      startedAt: typeof parsed.startedAt === "number" ? parsed.startedAt : null,
+      accumulatedMs: typeof parsed.accumulatedMs === "number" ? parsed.accumulatedMs : 0,
+    }
+  } catch {
+    const num = parseInt(raw, 10)
+    return Number.isFinite(num) ? { startedAt: num, accumulatedMs: 0 } : { startedAt: null, accumulatedMs: 0 }
+  }
+}
+
+const formatClock = (ms: number) => {
+  const totalSeconds = Math.floor(ms / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  const pad = (n: number) => n.toString().padStart(2, "0")
+  return hours > 0 ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`
+}
+
 /**
- * Client component for the live reading timer.
+ * Compact app-like reading stopwatch with Start, Pause/Resume, Finish, and Discard.
  */
 export function ReadingTimer({ itemId, onStop }: ReadingTimerProps) {
-  /**
-   * Unique localStorage key for persisting the active reading session timer across reloads.
-   */
   const storageKey = `reading_timer_start_${itemId}`
+  const [timer, setTimer] = useState<StoredTimerState>(() => readTimerState(storageKey))
+  const [now, setNow] = useState(() => Date.now())
 
-  const [isRunning, setIsRunning] = useState(() => {
-    if (typeof window === "undefined") return false
-    return !!localStorage.getItem(storageKey)
-  })
+  const isRunning = timer.startedAt !== null
+  const isActive = isRunning || timer.accumulatedMs > 0
+  const elapsedMs =
+    timer.accumulatedMs + (timer.startedAt !== null ? Math.max(0, now - timer.startedAt) : 0)
 
-  const [elapsedMs, setElapsedMs] = useState(() => {
-    if (typeof window === "undefined") return 0
-    const savedStart = localStorage.getItem(storageKey)
-    return savedStart ? Math.max(0, Date.now() - parseInt(savedStart, 10)) : 0
-  })
-
-  // Tick the timer
   useEffect(() => {
-    let interval: NodeJS.Timeout
-
-    if (isRunning) {
-      interval = setInterval(() => {
-        const savedStart = localStorage.getItem(storageKey)
-        if (savedStart) {
-          const startTime = parseInt(savedStart, 10)
-          setElapsedMs(Date.now() - startTime)
-        }
-      }, 1000)
-    }
-
+    if (!isRunning) return
+    const interval = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(interval)
-  }, [isRunning, storageKey])
+  }, [isRunning])
 
-  /**
-   * Toggles the reading timer between running and stopped states, committing elapsed time when stopped.
-   */
-  const handleToggle = () => {
-    if (isRunning) {
-      // Stop the timer
-      const savedStart = localStorage.getItem(storageKey)
-      let finalMs = 0
-      if (savedStart) {
-        // Calculate total elapsed time since timer started
-        finalMs = Date.now() - parseInt(savedStart, 10)
-      }
-
-      // Calculate minutes (minimum 1 minute if they ran it at all)
-      let minutes = Math.floor(finalMs / 60000)
-      if (minutes === 0 && finalMs > 0) minutes = 1
-
-      // Clean up storage and reset state
+  const saveTimer = (next: StoredTimerState) => {
+    setTimer(next)
+    setNow(Date.now())
+    if (next.startedAt === null && next.accumulatedMs === 0) {
       localStorage.removeItem(storageKey)
-      setIsRunning(false)
-      setElapsedMs(0)
-
-      if (minutes > 0) {
-        onStop(minutes)
-      }
     } else {
-      // Start the timer and persist start time
-      localStorage.setItem(storageKey, Date.now().toString())
-      setElapsedMs(0)
-      setIsRunning(true)
+      localStorage.setItem(storageKey, JSON.stringify(next))
     }
   }
 
-  // Format MM:SS or HH:MM:SS
-  const formatTime = (ms: number) => {
-    /**
-     * Total elapsed session time converted to seconds.
-     */
-    const totalSeconds = Math.floor(ms / 1000)
-    /**
-     * Calculated hours from the total elapsed seconds.
-     */
-    const hours = Math.floor(totalSeconds / 3600)
-    /**
-     * Calculated remaining minutes from the total elapsed seconds.
-     */
-    const minutes = Math.floor((totalSeconds % 3600) / 60)
-    /**
-     * Calculated remaining seconds from the total elapsed seconds.
-     */
-    const seconds = totalSeconds % 60
-    /**
-     * Helper function to pad time numbers with a leading zero if below 10.
-     */
-    const pad = (n: number) => n.toString().padStart(2, "0")
+  const handleStartOrResume = () =>
+    saveTimer({ startedAt: Date.now(), accumulatedMs: timer.accumulatedMs })
 
-    if (hours > 0) {
-      return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
-    }
-    return `${pad(minutes)}:${pad(seconds)}`
+  const handlePause = () => {
+    if (timer.startedAt === null) return
+    saveTimer({
+      startedAt: null,
+      accumulatedMs: timer.accumulatedMs + Math.max(0, Date.now() - timer.startedAt),
+    })
+  }
+
+  const handleFinish = () => {
+    const finalMs =
+      timer.accumulatedMs +
+      (timer.startedAt !== null ? Math.max(0, Date.now() - timer.startedAt) : 0)
+    const minutes = finalMs > 0 ? Math.max(1, Math.round(finalMs / 60000)) : 0
+    saveTimer({ startedAt: null, accumulatedMs: 0 })
+    if (minutes > 0) onStop(minutes)
+  }
+
+  const handleDiscard = () => saveTimer({ startedAt: null, accumulatedMs: 0 })
+
+  if (!isActive) {
+    return (
+      <button
+        type="button"
+        onClick={handleStartOrResume}
+        className="bg-primary hover:bg-primary-hover text-primary-fg inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-xs transition-all active:scale-95"
+      >
+        <PlayArrowIcon sx={{ fontSize: 16 }} />
+        Start Reading
+      </button>
+    )
   }
 
   return (
-    <div className="bg-surface border-border mb-4 flex items-center gap-3 rounded-xl border p-3">
-      <VaultTooltip
-        label={isRunning ? "Stop Reading Session" : "Start Reading Session"}
-        placement="top"
-      >
-        <button
-          type="button"
-          onClick={handleToggle}
-          className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-xs transition-colors ${
-            isRunning
-              ? "border border-rose-500/40 bg-rose-500/20 text-rose-600 hover:bg-rose-500/30 dark:text-rose-300"
-              : "bg-primary hover:bg-primary-hover text-primary-fg shadow-sm"
-          }`}
-          aria-label={isRunning ? "Stop Reading Session" : "Start Reading Session"}
-        >
-          {isRunning ? <StopIcon sx={{ fontSize: 18 }} /> : <PlayArrowIcon sx={{ fontSize: 18 }} />}
-        </button>
-      </VaultTooltip>
-
-      <div className="flex flex-col">
-        <span className="text-primary text-xs font-medium">
-          {isRunning ? "Reading now..." : "Reading timer"}
-        </span>
+    <div className="bg-surface-elevated border-primary/30 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5">
+      <div className="flex items-center gap-2 pr-1">
         <span
-          className={`font-mono text-base font-semibold ${isRunning ? "text-primary font-bold" : "text-foreground"}`}
-        >
-          {formatTime(elapsedMs)}
+          className={`h-2 w-2 rounded-full ${isRunning ? "bg-primary animate-pulse" : "bg-muted"}`}
+        />
+        <span className="text-foreground font-mono text-sm font-bold tabular-nums">
+          {formatClock(elapsedMs)}
         </span>
+        {!isRunning && <span className="text-muted text-[11px] font-medium">Paused</span>}
       </div>
 
-      {isRunning && (
-        <div className="ml-auto flex h-3.5 items-end gap-1">
-          {/* Simple animated equalizer/dots to indicate activity */}
-          <span className="bg-primary w-1 animate-bounce rounded-full" style={{ height: "60%" }} />
-          <span
-            className="bg-primary w-1 animate-bounce rounded-full"
-            style={{ height: "100%", animationDelay: "150ms" }}
-          />
-          <span
-            className="bg-primary w-1 animate-bounce rounded-full"
-            style={{ height: "40%", animationDelay: "300ms" }}
-          />
-        </div>
-      )}
+      <div className="ml-auto flex items-center gap-1">
+        <VaultTooltip label={isRunning ? "Pause timer" : "Resume timer"}>
+          <button
+            type="button"
+            onClick={isRunning ? handlePause : handleStartOrResume}
+            className="bg-surface border-border hover:border-primary/50 text-foreground hover:text-primary flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border transition-colors"
+            aria-label={isRunning ? "Pause timer" : "Resume timer"}
+          >
+            {isRunning ? <PauseIcon sx={{ fontSize: 15 }} /> : <PlayArrowIcon sx={{ fontSize: 15 }} />}
+          </button>
+        </VaultTooltip>
+
+        <button
+          type="button"
+          onClick={handleFinish}
+          className="bg-primary hover:bg-primary-hover text-primary-fg inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors"
+        >
+          <CheckIcon sx={{ fontSize: 14 }} />
+          Finish
+        </button>
+
+        <VaultTooltip label="Discard timer">
+          <button
+            type="button"
+            onClick={handleDiscard}
+            className="text-muted hover:text-foreground hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors"
+            aria-label="Discard timer"
+          >
+            <CloseIcon sx={{ fontSize: 14 }} />
+          </button>
+        </VaultTooltip>
+      </div>
     </div>
   )
 }
