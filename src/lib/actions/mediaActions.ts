@@ -508,24 +508,3 @@ export async function getAllMediaAction(): Promise<MediaItem[]> {
   const repo = await getMediaRepository()
   return repo.findAll({ columns: LIST_COLUMNS })
 }
-
-/**
- * Fetches all unique tags used across media items in the user's vault.
- */
-export async function getAllVaultTagsAction(): Promise<string[]> {
-  const repo = await getMediaRepository()
-  const items = await repo.findAll({ columns: "tags" })
-  const tagSet = new Set<string>()
-
-  for (const item of items) {
-    if (item.tags && Array.isArray(item.tags)) {
-      for (const t of item.tags) {
-        if (t && typeof t === "string" && t.trim()) {
-          tagSet.add(t.trim())
-        }
-      }
-    }
-  }
-
-  return Array.from(tagSet).sort((a, b) => a.localeCompare(b))
-}
