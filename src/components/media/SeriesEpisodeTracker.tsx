@@ -1,6 +1,7 @@
 /**
  * Lazy-loaded TV series episode guide and season accordion for `ProgressLogger`,
- * supporting per-episode, per-season, and regular-season bulk watched toggles.
+ * with per-season progress bars, full-card episode watched toggles, full episode
+ * overviews, and regular-season bulk watched actions.
  *
  * @packageDocumentation
  */
@@ -12,6 +13,7 @@ import { computeSeriesProgress } from "@/lib/utils/formatters"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import CheckIcon from "@mui/icons-material/Check"
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
+import TvIcon from "@mui/icons-material/Tv"
 
 export interface SeriesEpisodeTrackerProps {
   initialSeasonProgress: Record<string, SeasonData>
@@ -119,9 +121,17 @@ export function SeriesEpisodeTracker({
 
   if (Object.keys(seasonProgress).length === 0) {
     return (
-      <div className="border-border space-y-4 border-t pt-4">
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <span className="text-foreground text-xs font-medium">Episodes Watched</span>
+          <div className="flex items-baseline gap-2">
+            <span className="text-foreground inline-flex items-center gap-1.5 text-xs font-semibold">
+              <TvIcon sx={{ fontSize: 16 }} className="text-primary shrink-0" />
+              Episodes Watched
+            </span>
+            <span className="font-handwriting text-accent text-base leading-none select-none">
+              season log
+            </span>
+          </div>
           <span className="text-muted font-mono text-xs">
             {episodesSeen} / {episodeCount || "?"}
           </span>
@@ -155,9 +165,17 @@ export function SeriesEpisodeTracker({
   }
 
   return (
-    <div className="border-border space-y-4 border-t pt-4">
-      <div className="border-border mb-2 flex items-center justify-between gap-2 border-b pb-2">
-        <label className="text-foreground mb-1 block text-xs font-semibold">Episode guide</label>
+    <div className="space-y-4">
+      <div className="border-border mb-2 flex items-center justify-between gap-2 border-b pb-2.5">
+        <div className="flex items-baseline gap-2">
+          <span className="text-foreground inline-flex items-center gap-1.5 text-xs font-semibold">
+            <TvIcon sx={{ fontSize: 16 }} className="text-primary shrink-0" />
+            Episode guide
+          </span>
+          <span className="font-handwriting text-accent text-base leading-none select-none">
+            season log
+          </span>
+        </div>
         <div className="flex items-center gap-2">
           {Object.entries(seasonProgress).some(
             ([sNum, sData]) =>
@@ -198,53 +216,69 @@ export function SeriesEpisodeTracker({
           const allSeasonWatched =
             totalEpisodesInSeason > 0 && watchedEpisodesInSeason === totalEpisodesInSeason
 
+          const seasonPct =
+            totalEpisodesInSeason > 0
+              ? Math.round((watchedEpisodesInSeason / totalEpisodesInSeason) * 100)
+              : 0
+
           return (
             <div
               key={seasonNumber}
-              className="bg-surface border-border flex flex-col overflow-hidden rounded-xl border"
+              className="bg-surface-elevated/35 border-border flex flex-col overflow-hidden rounded-xl border"
             >
               <div
-                className="hover:bg-surface-elevated flex cursor-pointer items-center justify-between p-3 transition-colors"
+                className="hover:bg-surface-elevated/80 flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3 transition-colors"
                 onClick={() => setExpandedSeason(isExpanded ? null : seasonNumber)}
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="text-foreground text-xs font-semibold">
-                    {seasonNumber === "0" ? "Specials" : `Season ${seasonNumber}`}
-                  </span>
-                  {hasDetailedEpisodes && (
-                    <VaultTooltip
-                      label={
-                        allSeasonWatched
-                          ? "Unmark all episodes in this season"
-                          : "Mark all episodes in this season as watched"
-                      }
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          toggleAllEpisodes(seasonNumber, !allSeasonWatched)
-                        }}
-                        className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-all ${
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-foreground text-xs font-semibold">
+                      {seasonNumber === "0" ? "Specials" : `Season ${seasonNumber}`}
+                    </span>
+                    {hasDetailedEpisodes && (
+                      <VaultTooltip
+                        label={
                           allSeasonWatched
-                            ? "bg-primary text-primary-fg border-primary shadow-xs"
-                            : "bg-surface-elevated text-muted hover:text-primary hover:border-primary border-border"
-                        }`}
+                            ? "Unmark all episodes in this season"
+                            : "Mark all episodes in this season as watched"
+                        }
                       >
-                        {allSeasonWatched ? (
-                          <>
-                            <CheckIcon sx={{ fontSize: 11 }} />
-                            <span>All Watched</span>
-                          </>
-                        ) : (
-                          "Select All"
-                        )}
-                      </button>
-                    </VaultTooltip>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            toggleAllEpisodes(seasonNumber, !allSeasonWatched)
+                          }}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-all ${
+                            allSeasonWatched
+                              ? "bg-primary text-primary-fg border-primary shadow-xs"
+                              : "bg-surface text-muted hover:text-primary hover:border-primary border-border"
+                          }`}
+                        >
+                          {allSeasonWatched ? (
+                            <>
+                              <CheckIcon sx={{ fontSize: 11 }} />
+                              <span>All Watched</span>
+                            </>
+                          ) : (
+                            "Select All"
+                          )}
+                        </button>
+                      </VaultTooltip>
+                    )}
+                  </div>
+                  {totalEpisodesInSeason > 0 && (
+                    <div className="bg-surface border-border h-1 w-full max-w-48 overflow-hidden rounded-full border">
+                      <div
+                        className="bg-primary h-full rounded-full transition-all duration-300"
+                        style={{ width: `${seasonPct}%` }}
+                      />
+                    </div>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-muted bg-surface-elevated border-border rounded border px-2 py-0.5 font-mono text-[11px]">
+
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <span className="text-muted bg-surface border-border rounded-md border px-2 py-0.5 font-mono text-[11px]">
                     {watchedEpisodesInSeason} / {totalEpisodesInSeason}
                   </span>
                   <KeyboardArrowDownIcon
@@ -255,59 +289,61 @@ export function SeriesEpisodeTracker({
               </div>
 
               {isExpanded && hasDetailedEpisodes && (
-                <div className="border-border divide-border bg-surface-elevated/40 flex flex-col divide-y border-t">
+                <div className="border-border divide-border bg-surface flex flex-col divide-y border-t">
                   {Object.entries(data.episodes)
                     .sort(([a], [b]) => Number(a) - Number(b))
                     .map(([epNum, ep]: [string, EpisodeData]) => (
-                      <div
+                      <button
                         key={epNum}
-                        className={`hover:bg-surface-elevated flex cursor-pointer gap-2.5 p-2.5 transition-colors ${
-                          ep.watched ? "opacity-55" : ""
+                        type="button"
+                        role="checkbox"
+                        aria-checked={ep.watched}
+                        onClick={() => toggleEpisode(seasonNumber, epNum)}
+                        className={`hover:bg-surface-elevated/70 group flex w-full cursor-pointer items-start gap-3 p-3.5 text-left transition-colors focus:outline-none ${
+                          ep.watched ? "bg-primary/[0.03]" : ""
                         }`}
                       >
-                        {/* Checkbox */}
-                        <div className="pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => toggleEpisode(seasonNumber, epNum)}
-                            className={`focus:ring-primary focus:ring-offset-surface flex h-4 w-4 cursor-pointer items-center justify-center rounded border transition-colors focus:ring-2 focus:ring-offset-1 focus:outline-none ${
-                              ep.watched
-                                ? "bg-primary border-primary text-primary-fg shadow-xs"
-                                : "bg-surface-elevated border-border hover:border-primary hover:bg-primary/10"
-                            }`}
-                          >
-                            {ep.watched && <CheckIcon sx={{ fontSize: 12 }} />}
-                          </button>
-                        </div>
+                        {/* Check indicator */}
+                        <span
+                          aria-hidden="true"
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                            ep.watched
+                              ? "bg-primary border-primary text-primary-fg shadow-xs"
+                              : "bg-surface-elevated border-border group-hover:border-primary/60 group-hover:bg-primary/10"
+                          }`}
+                        >
+                          {ep.watched && <CheckIcon sx={{ fontSize: 13 }} />}
+                        </span>
 
-                        {/* Info */}
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-0.5 flex items-start justify-between gap-2">
+                        {/* Episode Info */}
+                        <div className={`min-w-0 flex-1 space-y-1 ${ep.watched ? "opacity-65" : ""}`}>
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                             <h4
-                              className={`truncate text-xs font-medium ${
+                              className={`text-xs leading-snug font-semibold ${
                                 ep.watched ? "text-muted line-through" : "text-foreground"
                               }`}
                             >
-                              {epNum}. {ep.title}
+                              <span className="text-primary mr-1.5 font-mono text-[11px] font-bold">
+                                E{epNum.padStart(2, "0")}
+                              </span>
+                              {ep.title}
                             </h4>
-                            <div className="flex shrink-0 flex-col items-end gap-0.5">
-                              {ep.runtime_minutes && (
-                                <span className="text-muted font-mono text-[10px]">
-                                  {ep.runtime_minutes}m
-                                </span>
-                              )}
-                              {ep.air_date && (
-                                <span className="text-muted text-[10px]">{ep.air_date}</span>
-                              )}
-                            </div>
+                            {(ep.runtime_minutes || ep.air_date) && (
+                              <span className="text-muted shrink-0 font-mono text-[10px]">
+                                {[
+                                  ep.runtime_minutes ? `${ep.runtime_minutes}m` : null,
+                                  ep.air_date || null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            )}
                           </div>
                           {ep.overview && (
-                            <p className="text-muted line-clamp-2 text-[11px] leading-relaxed">
-                              {ep.overview}
-                            </p>
+                            <p className="text-muted text-xs leading-relaxed">{ep.overview}</p>
                           )}
                         </div>
-                      </div>
+                      </button>
                     ))}
                 </div>
               )}
