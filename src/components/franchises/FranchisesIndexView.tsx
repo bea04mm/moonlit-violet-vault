@@ -313,7 +313,7 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
           </p>
           <p className="text-muted mt-1 max-w-sm text-xs">
             {searchQuery
-              ? `No franchises matched "${searchQuery}". Clear your search or create a new franchise.`
+              ? `No franchises matched "${searchQuery}". Clear the search or create a new franchise.`
               : "No franchises have been added yet."}
           </p>
         </div>

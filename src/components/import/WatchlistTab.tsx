@@ -149,7 +149,7 @@ export default function WatchlistTab() {
   const copyJustWatchSnippet = async () => {
     try {
       await navigator.clipboard.writeText(JUSTWATCH_SNIPPET)
-      toast.success("Script copied! Paste it in your JustWatch browser Console (F12).")
+      toast.success("Script copied! Paste it in the JustWatch browser Console (F12).")
     } catch {
       toast.error("Could not copy to clipboard.")
     }
@@ -168,7 +168,7 @@ export default function WatchlistTab() {
               movies &amp; series in bulk
             </span>
             <p className="text-muted mt-1 max-w-2xl text-xs">
-              Import your JustWatch Watchlist or Seen list (or any CSV/JSON/plain list of titles).
+              Import a JustWatch Watchlist or Seen list (or any CSV/JSON/plain list of titles).
               Duplicates are skipped automatically, and existing Watchlist items are upgraded to
               Watched.
             </p>

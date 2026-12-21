@@ -190,7 +190,7 @@ export function DiscoverFranchiseTitlesModal({
             </div>
           ) : results.length === 0 ? (
             <div className="border-border/60 bg-background/40 text-muted rounded-xl border border-dashed py-10 text-center text-xs">
-              No new titles found matching that search. Try broadening your filter.
+              No new titles found matching that search. Try broadening the filter.
             </div>
           ) : (
             <div className="space-y-2">

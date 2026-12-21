@@ -78,7 +78,7 @@ export default function DuplicatesTab() {
               keep the right copy
             </span>
             <p className="text-muted mt-1 text-xs">
-              Scan your entire vault for duplicate entries, choose which copy to keep for each
+              Scan the entire vault for duplicate entries, choose which copy to keep for each
               title, and remove the extras.
             </p>
           </div>
@@ -96,7 +96,7 @@ export default function DuplicatesTab() {
       </div>
 
       {hasScannedDupes && duplicateGroups.length === 0 && (
-        <p className="text-muted mt-4 text-xs">No duplicates found in your vault!</p>
+        <p className="text-muted mt-4 text-xs">No duplicates found in the vault!</p>
       )}
 
       {duplicateGroups.length > 0 && (

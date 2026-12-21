@@ -159,7 +159,7 @@ export default function GoodreadsTab() {
         </span>
       </div>
       <p className="text-muted max-w-sm text-xs">
-        Export your library from Goodreads and upload the CSV here to automatically sync your
+        Export the library from Goodreads and upload the CSV here to automatically sync the
         reading vault.
       </p>
 

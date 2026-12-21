@@ -342,7 +342,7 @@ export function FranchiseDashboard({
 
       await refreshUniverse()
       toast.success(
-        `Added ${addedToVault} new projects directly to your Vault (Movies in /movies, Series in /series)!`
+        `Added ${addedToVault} new projects directly to the Vault (Movies in /movies, Series in /series)!`
       )
       setIsAiModalOpen(false)
     })
@@ -629,7 +629,7 @@ export function FranchiseDashboard({
               No matching titles found
             </p>
             <p className="text-muted mt-1 text-xs">
-              Try adjusting your search query or status filter pills.
+              Try adjusting the search query or status filter pills.
             </p>
           </div>
         )}

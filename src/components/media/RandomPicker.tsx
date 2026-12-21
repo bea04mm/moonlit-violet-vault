@@ -90,7 +90,7 @@ export function RandomPicker() {
       setBacklog(eligible)
       setPicked(pickRandomItem(filterPool(eligible, targetType, targetLength), pickedIdRef.current))
     } catch {
-      toast.error("Could not load your watchlist or reading list.")
+      toast.error("Could not load watchlist or reading list.")
     } finally {
       setIsLoading(false)
     }
@@ -170,7 +170,7 @@ export function RandomPicker() {
       if (result === "granted") {
         localStorage.setItem(MOTION_GRANTED_KEY, "1")
         setMotionGranted(true)
-        toast.success("Shake-to-pick enabled! Shake your phone anytime.")
+        toast.success("Shake-to-pick enabled! Shake anytime to roll.")
       } else {
         toast.error("Motion permission was denied.")
       }
@@ -263,7 +263,7 @@ export function RandomPicker() {
                     </span>
                   </div>
                   <p className="text-muted mt-0.5 text-xs">
-                    From your Want to Watch &amp; Want to Read lists
+                    From Want to Watch &amp; Want to Read lists
                   </p>
                 </div>
                 <button
@@ -436,10 +436,10 @@ export function RandomPicker() {
                       onClick={requestShakePermission}
                       className="text-primary hover:text-primary-hover cursor-pointer font-medium underline underline-offset-2"
                     >
-                      Tap to enable shake-to-pick on your phone
+                      Tap to enable shake-to-pick on mobile
                     </button>
                   ) : (
-                    <span>Tip: Shake your phone anytime to roll a new pick</span>
+                    <span>Tip: Shake anytime to roll a new pick</span>
                   )}
                 </div>
               )}

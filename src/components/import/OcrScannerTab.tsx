@@ -147,7 +147,7 @@ export default function OcrScannerTab() {
       <div className="flex flex-col items-center">
         <h2 className="text-foreground text-base font-semibold">Photo &amp; Screenshot Import</h2>
         <span className="font-handwriting text-accent text-lg leading-none select-none">
-          from your camera roll
+          from camera roll
         </span>
       </div>
       <p className="text-muted max-w-sm text-xs">

@@ -185,7 +185,7 @@ export function AddFranchiseModal({
       return
     }
     if (!markdownText.trim()) {
-      toast.error("Please paste your Markdown checklist.")
+      toast.error("Please paste a Markdown checklist.")
       return
     }
 
@@ -226,7 +226,7 @@ export function AddFranchiseModal({
               <p className="text-muted text-xs">
                 {isEditing
                   ? "Update the franchise title, badge label, or tagline."
-                  : "Auto-build a viewing checklist or paste your own Markdown."}
+                  : "Auto-build a viewing checklist or paste custom Markdown."}
               </p>
             </div>
           </div>

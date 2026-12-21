@@ -231,8 +231,8 @@ export function MarkdownExportModal({
         </div>
 
         <p className="text-muted text-xs">
-          This formatted checklist includes your completed progress marks (<code>[x]</code> and{" "}
-          <code>[ ]</code>). Copy and paste directly into your notes.
+          This formatted checklist includes completed progress marks (<code>[x]</code> and{" "}
+          <code>[ ]</code>). Copy and paste directly into notes.
         </p>
 
         <textarea
