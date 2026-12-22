@@ -82,6 +82,10 @@ export interface GoogleBooksVolumeInfo {
   description?: string
   categories?: string[]
   pageCount?: number | string
+  industryIdentifiers?: {
+    type: string
+    identifier: string
+  }[]
   imageLinks?: {
     extraLarge?: string
     large?: string

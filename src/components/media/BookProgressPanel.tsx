@@ -58,8 +58,8 @@ const normalizeSessions = (raw: ReadingSession[] | null): ReadingSession[] =>
   (raw || []).map((s, idx) => (s.id ? s : { ...s, id: `${s.date}-${idx}` }))
 
 /**
- * Interactive hero card for book progress: live progress bar, quick page updates,
- * inline total-pages edit, reading timer, and collapsible quick session logger.
+ * Interactive hero card for book progress: live draggable progress bar, segmented
+ * quick page stepper, inline total-pages edit, reading timer, and collapsible session logger.
  */
 export function BookProgressPanel({ item, status, onStatusChange }: BookProgressPanelProps) {
   const router = useRouter()
@@ -77,7 +77,6 @@ export function BookProgressPanel({ item, status, onStatusChange }: BookProgress
   const [sessionNotes, setSessionNotes] = useState("")
   const [isLogging, setIsLogging] = useState(false)
 
-  // Sync local state when server props refresh (e.g. after editing/deleting in Journal tab or cycling status)
   const [prevItem, setPrevItem] = useState(item)
   if (item !== prevItem) {
     setPrevItem(item)
@@ -97,6 +96,12 @@ export function BookProgressPanel({ item, status, onStatusChange }: BookProgress
 
   const pct = totalPages > 0 ? Math.min(100, Math.round((pagesRead / totalPages) * 100)) : null
   const pagesLeft = totalPages > 0 ? Math.max(0, totalPages - pagesRead) : null
+  const pagesPerHour =
+    readingTime > 0 && pagesRead > 0 ? Math.round((pagesRead / readingTime) * 60) : null
+  const estMinsLeft =
+    pagesLeft !== null && pagesLeft > 0 && readingTime > 0 && pagesRead > 0
+      ? Math.max(1, Math.round((pagesLeft / pagesRead) * readingTime))
+      : null
   const autoPagesDelta = Math.max(0, pagesRead - sessionStartPage)
   const effectiveSessionPages = sessionPagesInput ?? autoPagesDelta
   const canLogSession =
@@ -140,7 +145,10 @@ export function BookProgressPanel({ item, status, onStatusChange }: BookProgress
   }
 
   const handleQuickAdd = (delta: number) => {
-    const target = totalPages > 0 ? Math.min(totalPages, pagesRead + delta) : pagesRead + delta
+    const target =
+      totalPages > 0
+        ? Math.max(0, Math.min(totalPages, pagesRead + delta))
+        : Math.max(0, pagesRead + delta)
     if (target !== pagesRead) commitPages(target, totalPages)
   }
 
@@ -198,202 +206,261 @@ export function BookProgressPanel({ item, status, onStatusChange }: BookProgress
   }
 
   return (
-    <div className="border-border bg-surface/90 space-y-3.5 rounded-2xl border p-4 shadow-xs">
-      {/* Top Progress Summary */}
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-heading font-mono text-2xl font-bold tabular-nums">{pagesRead}</span>
-          <span className="text-muted font-mono text-xs">/</span>
-          {editingTotal ? (
+    <div className="border-border bg-surface shadow-card overflow-hidden rounded-2xl border">
+      {/* Top Progress Zone */}
+      <div className="space-y-3.5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <span className="text-muted text-[11px] font-semibold tracking-wider uppercase">
+              Reading Progress
+            </span>
+            <span className="font-handwriting text-accent text-base leading-none select-none">
+              page tracker
+            </span>
+          </div>
+
+          <div className="text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            {readingTime > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <AccessTimeIcon sx={{ fontSize: 12 }} className="text-primary/80" />
+                {formatMinutes(readingTime)}
+                {pagesPerHour !== null && pagesPerHour > 0 ? ` · ${pagesPerHour} pg/h` : ""}
+              </span>
+            )}
+            {estMinsLeft !== null && (
+              <span className="bg-primary/10 text-primary border-primary/20 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold">
+                ~{formatMinutes(estMinsLeft)} left
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Focal Metric Readout */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <div className="flex items-baseline gap-3">
+            <span className="font-display text-primary text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl">
+              {pct !== null ? `${pct}%` : `${pagesRead}`}
+            </span>
+            <div className="text-muted flex items-baseline gap-1 font-mono text-xs">
+              <span className="text-foreground font-semibold tabular-nums">{pagesRead}</span>
+              <span>/</span>
+              {editingTotal ? (
+                <input
+                  type="number"
+                  min="0"
+                  autoFocus
+                  value={totalPages}
+                  onChange={(e) => setTotalPages(Math.max(0, Number(e.target.value)))}
+                  onBlur={(e) => commitPages(pagesRead, Number(e.target.value))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitPages(pagesRead, totalPages)
+                    if (e.key === "Escape") setEditingTotal(false)
+                  }}
+                  className="bg-surface-elevated border-primary text-foreground h-6 w-16 rounded border px-1.5 font-mono text-xs focus:outline-none"
+                  aria-label="Total pages"
+                />
+              ) : (
+                <VaultTooltip label="Edit total pages">
+                  <button
+                    type="button"
+                    onClick={() => setEditingTotal(true)}
+                    className="text-muted hover:text-primary inline-flex cursor-pointer items-center gap-1 transition-colors"
+                  >
+                    <span>{totalPages > 0 ? `${totalPages} pages` : "set total"}</span>
+                    <EditOutlinedIcon sx={{ fontSize: 11 }} className="opacity-60" />
+                  </button>
+                </VaultTooltip>
+              )}
+            </div>
+          </div>
+
+          {pagesLeft !== null && pagesLeft > 0 ? (
+            <span className="text-muted font-mono text-[11px]">{pagesLeft} pages left</span>
+          ) : pct === 100 ? (
+            <span className="text-primary font-handwriting text-lg leading-none select-none">
+              finished reading
+            </span>
+          ) : null}
+        </div>
+
+        {/* Tactile Gradient Scrubber */}
+        {pct !== null && (
+          <div className="group relative flex items-center py-1">
+            <div className="bg-surface-elevated border-border/80 h-2.5 w-full overflow-hidden rounded-full border">
+              <div
+                className="from-primary to-accent h-full rounded-full bg-linear-to-r transition-all duration-200"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
             <input
-              type="number"
-              min="0"
-              autoFocus
-              value={totalPages}
-              onChange={(e) => setTotalPages(Math.max(0, Number(e.target.value)))}
-              onBlur={(e) => commitPages(pagesRead, Number(e.target.value))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitPages(pagesRead, totalPages)
-                if (e.key === "Escape") setEditingTotal(false)
-              }}
-              className="bg-surface-elevated border-primary text-foreground h-6 w-20 rounded-md border px-1.5 font-mono text-xs focus:outline-none"
-              aria-label="Total pages"
+              type="range"
+              min={0}
+              max={totalPages}
+              value={Math.min(pagesRead, totalPages)}
+              onChange={(e) => setPagesRead(Number(e.target.value))}
+              onMouseUp={(e) => commitPages(Number(e.currentTarget.value), totalPages)}
+              onTouchEnd={(e) => commitPages(Number(e.currentTarget.value), totalPages)}
+              onKeyUp={(e) => commitPages(Number(e.currentTarget.value), totalPages)}
+              aria-label="Reading progress slider"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
-          ) : (
-            <VaultTooltip label="Click to edit total pages">
-              <button
-                type="button"
-                onClick={() => setEditingTotal(true)}
-                className="text-muted hover:text-primary inline-flex cursor-pointer items-center gap-1 font-mono text-xs transition-colors"
-              >
-                <span>{totalPages > 0 ? `${totalPages} pages` : "Set total pages"}</span>
-                <EditOutlinedIcon sx={{ fontSize: 12 }} className="opacity-60" />
-              </button>
-            </VaultTooltip>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 text-xs">
-          {readingTime > 0 && (
-            <span className="text-muted inline-flex items-center gap-1 font-mono text-[11px]">
-              <AccessTimeIcon sx={{ fontSize: 13 }} />
-              {formatMinutes(readingTime)}
-            </span>
-          )}
-          {pagesLeft !== null && pagesLeft > 0 && (
-            <span className="text-muted font-mono text-[11px]">{pagesLeft} left</span>
-          )}
-          {pct !== null && (
-            <span className="bg-primary/15 text-primary border-primary/25 rounded-md border px-2 py-0.5 font-mono text-xs font-bold">
-              {pct}%
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Progress Bar */}
-      {pct !== null && (
-        <div className="bg-surface-elevated border-border h-2.5 w-full overflow-hidden rounded-full border">
-          <div
-            className="bg-primary h-full rounded-full transition-all duration-300"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      )}
-
-      {/* Quick Page Controls */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <label className="bg-surface-elevated border-border focus-within:border-primary flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors">
-          <span className="text-muted font-medium">Page</span>
-          <input
-            type="number"
-            min="0"
-            value={pagesRead}
-            onChange={(e) => setPagesRead(Math.max(0, Number(e.target.value)))}
-            onBlur={(e) => commitPages(Number(e.target.value), totalPages)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") commitPages(pagesRead, totalPages)
-            }}
-            className="text-foreground w-14 bg-transparent text-right font-mono text-xs font-semibold focus:outline-none"
-            aria-label="Current page"
-          />
-        </label>
-
-        {QUICK_PAGE_STEPS.map((step) => (
-          <button
-            key={step}
-            type="button"
-            onClick={() => handleQuickAdd(step)}
-            disabled={totalPages > 0 && pagesRead >= totalPages}
-            className="bg-surface-elevated border-border hover:border-primary/50 hover:text-primary text-foreground cursor-pointer rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            +{step}
-          </button>
-        ))}
-
-        {totalPages > 0 && pagesRead < totalPages && (
-          <button
-            type="button"
-            onClick={() => commitPages(totalPages, totalPages)}
-            className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors"
-          >
-            Finish
-          </button>
+            <div
+              aria-hidden="true"
+              className="bg-primary border-surface pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-sm transition-transform group-hover:scale-125"
+              style={{ left: `${pct}%` }}
+            />
+          </div>
         )}
       </div>
 
-      {/* Action Bar: Live Timer + Quick Log Session */}
-      <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-        <ReadingTimer itemId={item.id} onStop={handleTimerFinish} />
-
-        <button
-          type="button"
-          onClick={() => setShowLogDrawer((v) => !v)}
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-            showLogDrawer
-              ? "border-primary/40 bg-primary/10 text-primary"
-              : "bg-surface-elevated border-border text-foreground hover:border-primary/40 hover:text-primary"
-          }`}
-        >
-          <AddIcon sx={{ fontSize: 15 }} />
-          Log Session
-        </button>
-      </div>
-
-      {/* Collapsible Inline Session Drawer */}
-      {showLogDrawer && (
-        <div className="bg-surface-elevated/70 border-border animate-fade-in space-y-3 rounded-xl border p-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-baseline gap-2">
-              <span className="text-foreground text-xs font-semibold">New Reading Session</span>
-              <span className="font-handwriting text-accent text-base leading-none select-none">
-                session note
-              </span>
+      {/* Bottom Tonal Action Dock */}
+      <div className="border-border-subtle bg-surface-elevated/40 space-y-3 border-t px-4 py-3 sm:px-5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-1.5">
+            <div className="bg-surface border-border flex h-8.5 flex-1 items-center overflow-hidden rounded-xl border shadow-2xs sm:inline-flex sm:flex-none">
+              <button
+                type="button"
+                onClick={() => handleQuickAdd(-5)}
+                disabled={pagesRead <= 0}
+                className="text-muted hover:text-primary hover:bg-surface-elevated h-full flex-1 cursor-pointer px-2.5 font-mono text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 sm:flex-none"
+                aria-label="Subtract 5 pages"
+              >
+                -5
+              </button>
+              <div className="border-border bg-surface-elevated/60 flex h-full items-center justify-center gap-1 border-x px-2.5">
+                <span className="text-muted text-[10px] font-medium">p.</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={pagesRead}
+                  onChange={(e) => setPagesRead(Math.max(0, Number(e.target.value)))}
+                  onBlur={(e) => commitPages(Number(e.target.value), totalPages)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitPages(pagesRead, totalPages)
+                  }}
+                  className="text-foreground w-11 bg-transparent text-center font-mono text-xs font-bold focus:outline-none"
+                  aria-label="Current page"
+                />
+              </div>
+              {QUICK_PAGE_STEPS.map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => handleQuickAdd(step)}
+                  disabled={totalPages > 0 && pagesRead >= totalPages}
+                  className="border-border text-foreground hover:text-primary hover:bg-surface-elevated h-full flex-1 cursor-pointer border-r px-2.5 font-mono text-[11px] font-semibold transition-colors last:border-r-0 disabled:cursor-not-allowed disabled:opacity-35 sm:flex-none"
+                >
+                  +{step}
+                </button>
+              ))}
             </div>
-            <button
-              type="button"
-              onClick={() => setShowLogDrawer(false)}
-              className="text-muted hover:text-foreground cursor-pointer rounded-md p-0.5"
-              aria-label="Close session form"
-            >
-              <CloseIcon sx={{ fontSize: 14 }} />
-            </button>
+
+            {totalPages > 0 && pagesRead < totalPages && (
+              <button
+                type="button"
+                onClick={() => commitPages(totalPages, totalPages)}
+                className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 h-8.5 shrink-0 cursor-pointer rounded-xl border px-3 text-[11px] font-semibold transition-colors"
+              >
+                Finish
+              </button>
+            )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="text-muted mb-1 block text-[11px]">Pages read</label>
-              <input
-                type="number"
-                min="0"
-                value={effectiveSessionPages}
-                onChange={(e) => setSessionPagesInput(Math.max(0, Number(e.target.value)))}
-                className={INPUT_CLASS}
-              />
+          <div className="flex items-center gap-2">
+            <div className="flex flex-1 sm:flex-none">
+              <ReadingTimer itemId={item.id} onStop={handleTimerFinish} />
             </div>
-            <div>
-              <label className="text-muted mb-1 block text-[11px]">Duration (min)</label>
-              <input
-                type="number"
-                min="0"
-                placeholder="0"
-                value={sessionMinutes || ""}
-                onChange={(e) => setSessionMinutes(Math.max(0, Number(e.target.value)))}
-                className={INPUT_CLASS}
-              />
-            </div>
-          </div>
 
-          <div>
-            <label className="text-muted mb-1 block text-[11px]">Session notes / thoughts</label>
-            <textarea
-              rows={2}
-              value={sessionNotes}
-              onChange={(e) => setSessionNotes(e.target.value)}
-              placeholder="Favorite quote, chapter thoughts, or quick note..."
-              className="bg-surface border-border hover:border-primary/50 focus:border-primary focus:ring-primary/35 text-foreground placeholder:text-muted w-full resize-none rounded-lg border px-3 py-2 text-xs transition-all focus:ring-2 focus:outline-none"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowLogDrawer(false)}
-              className="text-muted hover:text-foreground cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium"
+              onClick={() => setShowLogDrawer((v) => !v)}
+              className={`inline-flex h-8.5 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 text-xs font-semibold shadow-2xs transition-colors sm:flex-none ${
+                showLogDrawer
+                  ? "border-primary/40 bg-primary/15 text-primary"
+                  : "bg-surface border-border text-foreground hover:border-primary/40 hover:text-primary"
+              }`}
             >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleLogSession}
-              disabled={!canLogSession || isLogging}
-              className="bg-primary hover:bg-primary-hover text-primary-fg cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isLogging ? "Saving..." : "Save Session"}
+              <AddIcon sx={{ fontSize: 14 }} />
+              Session
             </button>
           </div>
         </div>
-      )}
+
+        {/* Collapsible Inline Session Drawer */}
+        {showLogDrawer && (
+          <div className="bg-surface border-border animate-fade-in space-y-3 rounded-xl border p-3.5 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-baseline gap-2">
+                <span className="text-foreground text-xs font-semibold">New Reading Session</span>
+                <span className="font-handwriting text-accent text-base leading-none select-none">
+                  session note
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLogDrawer(false)}
+                className="text-muted hover:text-foreground cursor-pointer rounded-md p-0.5"
+                aria-label="Close session form"
+              >
+                <CloseIcon sx={{ fontSize: 14 }} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-muted mb-1 block text-[11px]">Pages read</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={effectiveSessionPages}
+                  onChange={(e) => setSessionPagesInput(Math.max(0, Number(e.target.value)))}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="text-muted mb-1 block text-[11px]">Duration (min)</label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="0"
+                  value={sessionMinutes || ""}
+                  onChange={(e) => setSessionMinutes(Math.max(0, Number(e.target.value)))}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-muted mb-1 block text-[11px]">Session notes / thoughts</label>
+              <textarea
+                rows={2}
+                value={sessionNotes}
+                onChange={(e) => setSessionNotes(e.target.value)}
+                placeholder="Favorite quote, chapter thoughts, or quick note..."
+                className="bg-surface border-border hover:border-primary/50 focus:border-primary focus:ring-primary/35 text-foreground placeholder:text-muted w-full resize-none rounded-lg border px-3 py-2 text-xs transition-all focus:ring-2 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLogDrawer(false)}
+                className="text-muted hover:text-foreground cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleLogSession}
+                disabled={!canLogSession || isLogging}
+                className="bg-primary hover:bg-primary-hover text-primary-fg cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isLogging ? "Saving..." : "Save Session"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -613,7 +680,7 @@ export function BookReadingJournal({ item }: BookReadingJournalProps) {
                     </div>
                   </div>
                   {session.notes && (
-                    <p className="text-muted font-handwriting mt-1.5 text-base leading-relaxed italic">
+                    <p className="text-muted font-handwriting mt-1.5 text-base leading-relaxed italic [overflow-wrap:anywhere]">
                       &ldquo;{session.notes}&rdquo;
                     </p>
                   )}

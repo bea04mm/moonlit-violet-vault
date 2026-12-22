@@ -109,16 +109,16 @@ export function ReadingTimer({ itemId, onStop }: ReadingTimerProps) {
       <button
         type="button"
         onClick={handleStartOrResume}
-        className="bg-primary hover:bg-primary-hover text-primary-fg inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-xs transition-all active:scale-95"
+        className="bg-primary hover:bg-primary-hover text-primary-fg inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold shadow-2xs transition-all active:scale-95 sm:w-auto"
       >
-        <PlayArrowIcon sx={{ fontSize: 16 }} />
-        Start Reading
+        <PlayArrowIcon sx={{ fontSize: 15 }} />
+        Timer
       </button>
     )
   }
 
   return (
-    <div className="bg-surface-elevated border-primary/30 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5">
+    <div className="bg-surface-elevated border-primary/30 flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 sm:inline-flex sm:w-auto">
       <div className="flex items-center gap-2 pr-1">
         <span
           className={`h-2 w-2 rounded-full ${isRunning ? "bg-primary animate-pulse" : "bg-muted"}`}

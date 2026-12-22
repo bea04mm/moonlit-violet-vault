@@ -17,7 +17,7 @@
 import { revalidatePath } from "next/cache"
 import { getMediaRepository, LIST_COLUMNS } from "@/lib/repositories/mediaRepository"
 import { formatSynopsis } from "@/lib/utils/formatters"
-import { fetchBookDetails, searchOpenLibrary } from "./bookActions"
+import { fetchBookDetails, searchGoogleBooks } from "./bookActions"
 import { applySeasonProgress, fetchTmdbSeasonProgress } from "./mediaSyncActions"
 import type {
   MediaItem,
@@ -45,9 +45,10 @@ export interface SearchResult {
   synopsis?: string
   genres?: string[]
   /**
-   * Author name â€” books only.
+   * Author name — books only.
    */
   author?: string
+  isbn?: string
   totalPages?: number
   runtimeMinutes?: number
   episodeCount?: number
@@ -55,7 +56,6 @@ export interface SearchResult {
 }
 
 const TMDB_API_KEY = process.env.TMDB_API_KEY
-const GOOGLE_BOOKS_API_KEY = process.env.GOOGLE_BOOKS_API_KEY
 
 /**
  * Searches the appropriate external API for media matching the given query.
@@ -95,37 +95,10 @@ export async function searchExternalMedia(query: string, type: MediaType): Promi
       synopsis: item.overview || undefined,
     }))
   } else if (type === "book") {
-    if (!GOOGLE_BOOKS_API_KEY)
-      throw new Error("GOOGLE_BOOKS_API_KEY is missing from environment variables.")
+    const items = await searchGoogleBooks(query)
 
-    // Check if query is an ISBN (just numbers/dashes and length 10-13)
-    const isIsbn = /^[\d-]{10,17}$/.test(query)
-    const searchQuery = isIsbn ? `isbn:${query.replace(/-/g, "")}` : encodeURIComponent(query)
-
-    const res = await fetch(
-      `https://www.googleapis.com/books/v1/volumes?q=${searchQuery}&key=${GOOGLE_BOOKS_API_KEY}&maxResults=5`
-    )
-
-    if (!res.ok) {
-      console.warn("Google Books search failed or quota reached. Falling back to OpenLibrary...")
-      const olItems = await searchOpenLibrary(query)
-      return olItems.map((item: any) => ({
-        externalId: item.id,
-        type: "book" as MediaType,
-        title: item.volumeInfo?.title || "",
-        coverUrl: item.volumeInfo?.imageLinks?.thumbnail,
-        releaseYear: item.volumeInfo?.publishedDate
-          ? parseInt(item.volumeInfo.publishedDate.substring(0, 4))
-          : undefined,
-        synopsis: item.volumeInfo?.description,
-        author: item.volumeInfo?.authors?.join(", "),
-        totalPages: item.volumeInfo?.pageCount,
-      }))
-    }
-    const data = await res.json()
-
-    return (data.items || []).map((item: GoogleBooksItem) => {
-      const info = item.volumeInfo
+    return (items || []).slice(0, 6).map((item: GoogleBooksItem) => {
+      const info = item.volumeInfo || {}
       const links = info.imageLinks
       let coverUrl =
         links?.extraLarge ||
@@ -140,6 +113,9 @@ export async function searchExternalMedia(query: string, type: MediaType): Promi
           coverUrl = coverUrl.replace(/zoom=[15]/, "zoom=2")
         }
       }
+      const isbn =
+        info.industryIdentifiers?.find((id) => id.type === "ISBN_13")?.identifier ||
+        info.industryIdentifiers?.find((id) => id.type === "ISBN_10")?.identifier
 
       return {
         externalId: item.id,
@@ -148,7 +124,9 @@ export async function searchExternalMedia(query: string, type: MediaType): Promi
         coverUrl,
         releaseYear: info.publishedDate ? parseInt(info.publishedDate.substring(0, 4)) : undefined,
         synopsis: info.description ? formatSynopsis(info.description) : undefined,
+        genres: info.categories,
         author: info.authors ? info.authors.join(", ") : undefined,
+        isbn,
         totalPages: info.pageCount ? parseInt(String(info.pageCount)) : undefined,
       }
     })
@@ -264,6 +242,7 @@ export async function addMediaToVault(
   let title = result.title
   let synopsis = result.synopsis
   let author = result.author
+  let isbn = result.isbn
   let director: string | null = null
   let totalPages = result.totalPages
   let releaseYear = result.releaseYear
@@ -310,6 +289,7 @@ export async function addMediaToVault(
         if (bookDetails.title) title = bookDetails.title
         if (bookDetails.synopsis) synopsis = bookDetails.synopsis
         if (bookDetails.author) author = bookDetails.author
+        if (bookDetails.isbn) isbn = bookDetails.isbn
         if (bookDetails.totalPages) totalPages = bookDetails.totalPages
         if (bookDetails.releaseYear) releaseYear = bookDetails.releaseYear
         if (bookDetails.genres?.length) genres = bookDetails.genres
@@ -347,6 +327,7 @@ export async function addMediaToVault(
     release_year: releaseYear,
     synopsis,
     author,
+    isbn,
     director,
     genres,
     total_pages: totalPages,
@@ -407,7 +388,13 @@ export async function createManualRecipe(formData: FormData): Promise<string> {
   const repo = await getMediaRepository()
 
   const title = formData.get("title") as string
+  const author = (formData.get("author") as string | null)?.trim() || undefined
   const coverUrl = formData.get("cover_url") as string
+  const recipeYield = (formData.get("recipe_yield") as string | null)?.trim() || null
+  const prepRaw = Number(formData.get("prep_time_minutes"))
+  const cookRaw = Number(formData.get("cook_time_minutes"))
+  const prepTime = Number.isFinite(prepRaw) && prepRaw > 0 ? Math.round(prepRaw) : null
+  const cookTime = Number.isFinite(cookRaw) && cookRaw > 0 ? Math.round(cookRaw) : null
   const ingredientsStr = formData.get("ingredients") as string
   const instructionsStr = formData.get("instructions") as string
 
@@ -429,7 +416,11 @@ export async function createManualRecipe(formData: FormData): Promise<string> {
   const newItem: Partial<MediaItem> = {
     type: "recipe",
     title,
+    author,
     cover_url: coverUrl || undefined,
+    recipe_yield: recipeYield,
+    prep_time_minutes: prepTime,
+    cook_time_minutes: cookTime,
     ingredients,
     instructions,
     status: "want_to_cook",
@@ -463,7 +454,9 @@ export async function updateMediaProgress(
     (cleanedUpdates.status === "reading" || cleanedUpdates.status === "watching") &&
     !cleanedUpdates.start_date
   const needsCompletedDate =
-    (cleanedUpdates.status === "read" || cleanedUpdates.status === "watched") &&
+    (cleanedUpdates.status === "read" ||
+      cleanedUpdates.status === "watched" ||
+      cleanedUpdates.status === "cooked") &&
     !cleanedUpdates.date_completed
   const needsBookPagesComplete =
     cleanedUpdates.status === "read" && cleanedUpdates.pages_read === undefined
