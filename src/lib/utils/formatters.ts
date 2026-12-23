@@ -176,3 +176,52 @@ export function parseCreators(value: string | null | undefined): string[] {
   }
   return result
 }
+
+/**
+ * Finds the earliest upcoming episode air date (`YYYY-MM-DD` >= today) for a series,
+ * checking `next_episode_air_date` first and falling back to `season_progress`.
+ */
+export function getUpcomingEpisodeDate(
+  item: Pick<MediaItem, "next_episode_air_date" | "season_progress">
+): string | null {
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate()
+  ).padStart(2, "0")}`
+
+  if (item.next_episode_air_date && item.next_episode_air_date >= today) {
+    return item.next_episode_air_date
+  }
+
+  let earliest: string | null = null
+  if (item.season_progress) {
+    for (const [sNum, sData] of Object.entries(item.season_progress)) {
+      if (sNum === "0" || !sData.episodes) continue
+      for (const ep of Object.values(sData.episodes)) {
+        if (!ep.watched && ep.air_date && ep.air_date >= today) {
+          if (!earliest || ep.air_date < earliest) earliest = ep.air_date
+        }
+      }
+    }
+  }
+  return earliest
+}
+
+/**
+ * Formats an upcoming `YYYY-MM-DD` air date into a concise countdown label
+ * (`"Airs today"`, `"Airs tomorrow"`, `"Airs in 5d"`, or `"Airs Oct 14"`).
+ */
+export function formatEpisodeCountdown(airDate: string | null | undefined): string | null {
+  if (!airDate) return null
+  const target = new Date(`${airDate.slice(0, 10)}T12:00:00`)
+  if (Number.isNaN(target.getTime())) return null
+
+  const now = new Date()
+  const todayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0)
+  const diffDays = Math.round((target.getTime() - todayNoon.getTime()) / 86_400_000)
+  if (diffDays < 0) return null
+  if (diffDays === 0) return "Airs today"
+  if (diffDays === 1) return "Airs tomorrow"
+  if (diffDays <= 30) return `Airs in ${diffDays}d`
+  return `Airs ${target.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+}

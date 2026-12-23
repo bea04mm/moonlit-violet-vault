@@ -557,3 +557,105 @@ export async function refreshMovieMetadataAction(id: string): Promise<{
     return { success: false, message: err?.message || "Failed to update movie." }
   }
 }
+
+/**
+ * Refreshes an individual TV series' metadata, creator credits, artwork, and
+ * season/episode guide from TMDB while preserving existing watched progress.
+ */
+export async function refreshSeriesMetadataAction(id: string): Promise<{
+  success: boolean
+  message: string
+}> {
+  if (!TMDB_API_KEY) {
+    return { success: false, message: "TMDB_API_KEY is not configured." }
+  }
+
+  const repo = await getMediaRepository()
+  const item = await repo.findById(id)
+  if (!item || item.type !== "series") {
+    return { success: false, message: "Series not found." }
+  }
+
+  try {
+    let tmdbId = item.tmdb_id
+
+    if (!tmdbId) {
+      const searchRes = await fetch(
+        `https://api.themoviedb.org/3/search/tv?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(
+          item.title
+        )}&language=en-US&page=1`
+      )
+      if (searchRes.ok) {
+        const searchData = await searchRes.json()
+        if (searchData.results?.length > 0) {
+          tmdbId = searchData.results[0].id
+        }
+      }
+    }
+
+    if (!tmdbId) {
+      return { success: false, message: "Could not find a match on TMDB for this series." }
+    }
+
+    const res = await fetch(
+      `https://api.themoviedb.org/3/tv/${tmdbId}?api_key=${TMDB_API_KEY}&append_to_response=credits`
+    )
+    if (!res.ok) {
+      return { success: false, message: "Failed to fetch series details from TMDB." }
+    }
+
+    const details = await res.json()
+    const creator =
+      details.created_by?.map((c: any) => c.name).join(", ") ||
+      details.credits?.crew?.find((c: any) => c.job === "Director")?.name ||
+      null
+    const genres = details.genres ? details.genres.map((g: any) => g.name) : []
+    const coverUrl = details.poster_path
+      ? `https://image.tmdb.org/t/p/w500${details.poster_path}`
+      : null
+
+    const updates: Partial<MediaItem> = {
+      tmdb_id: tmdbId,
+      last_synced_at: new Date().toISOString(),
+    }
+    if (creator) updates.director = creator
+    if (details.episode_run_time?.length > 0) updates.runtime_minutes = details.episode_run_time[0]
+    if (details.overview) updates.synopsis = details.overview
+    if (genres.length > 0) updates.genres = genres
+    if (coverUrl) updates.cover_url = coverUrl
+    if (details.first_air_date) {
+      updates.release_year = parseInt(details.first_air_date.substring(0, 4), 10)
+    }
+    if (details.status) updates.tmdb_status = details.status
+    updates.next_episode_air_date = details.next_episode_to_air?.air_date || null
+    if (details.number_of_seasons) updates.season_count = details.number_of_seasons
+    if (details.number_of_episodes) updates.episode_count = details.number_of_episodes
+
+    if (Array.isArray(details.seasons)) {
+      const mergedProgress = await fetchTmdbSeasonProgress(
+        tmdbId,
+        (item.season_progress as Record<string, SeasonData>) || null,
+        details.seasons
+      )
+      updates.season_progress = mergedProgress
+      updates.episodes_seen = Object.entries(mergedProgress)
+        .filter(([sNum]) => sNum !== "0")
+        .reduce(
+          (acc, [, s]) => acc + Object.values(s.episodes || {}).filter((ep) => ep.watched).length,
+          0
+        )
+    }
+
+    await repo.update(item.id, updates)
+    revalidatePath(`/series/${id}`)
+    revalidatePath("/series")
+    revalidatePath("/")
+
+    return {
+      success: true,
+      message: `Updated "${item.title}" from TMDB.`,
+    }
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Failed to update series." }
+  }
+}
