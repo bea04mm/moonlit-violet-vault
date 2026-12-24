@@ -10,7 +10,11 @@ import Image from "next/image"
 import Link from "next/link"
 import type { MediaItem } from "@/lib/supabase/database.types"
 import { STATUS_LABELS, STATUS_COLORS } from "@/lib/constants"
-import { formatRating } from "@/lib/utils/formatters"
+import {
+  formatEpisodeCountdown,
+  formatRating,
+  getUpcomingEpisodeDate,
+} from "@/lib/utils/formatters"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 import StarIcon from "@mui/icons-material/Star"
 import CheckIcon from "@mui/icons-material/Check"
@@ -114,6 +118,7 @@ interface MediaCardBaseProps {
   creator: string | null
   isUpdating: boolean
   onQuickAddEpisode: (e?: React.SyntheticEvent | Event) => void
+  onQuickCompleteMovie?: (e: React.SyntheticEvent | Event) => void
 }
 
 export function MediaCardFocus({
@@ -127,6 +132,7 @@ export function MediaCardFocus({
   creator,
   isUpdating,
   onQuickAddEpisode,
+  onQuickCompleteMovie,
 }: MediaCardBaseProps) {
   const { currentS, currentE, currentEpTitle } = nextEp
   const bookPct =
@@ -189,17 +195,23 @@ export function MediaCardFocus({
         </div>
       </Link>
 
-      {canQuickTick ? (
+      {canQuickTick || onQuickCompleteMovie ? (
         <VaultTooltip
-          label={currentS ? "Mark next episode watched" : "Log +1 episode"}
+          label={
+            onQuickCompleteMovie
+              ? "Mark movie watched"
+              : currentS
+                ? "Mark next episode watched"
+                : "Log +1 episode"
+          }
           enabled={!isUpdating}
           placement="left"
         >
           <button
             type="button"
-            onClick={onQuickAddEpisode}
+            onClick={onQuickCompleteMovie ?? onQuickAddEpisode}
             disabled={isUpdating}
-            aria-label="Mark next episode watched"
+            aria-label={onQuickCompleteMovie ? "Mark movie watched" : "Mark next episode watched"}
             className="border-primary/30 bg-primary/12 text-primary hover:bg-primary hover:text-primary-fg flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:opacity-50"
           >
             {isUpdating ? (
@@ -248,6 +260,8 @@ export function MediaCardRow({
   onRequestDelete,
 }: MediaCardRowProps) {
   const { currentS, currentE, currentEpTitle } = nextEp
+  const countdownLabel =
+    item.type === "series" ? formatEpisodeCountdown(getUpcomingEpisodeDate(item)) : null
   return (
     <div className="group hover:bg-surface-hover flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors">
       <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none">
@@ -273,9 +287,9 @@ export function MediaCardRow({
                 New episodes
               </span>
             )}
-            {isWaitingSeries && item.next_episode_air_date && (
-              <span className="border-border bg-surface-elevated text-muted rounded border px-1.5 py-0.5 font-mono text-[10px]">
-                {new Date(item.next_episode_air_date).toLocaleDateString()}
+            {!hasNewEpisodes && (isWaitingSeries || item.status === "watching") && countdownLabel && (
+              <span className="border-primary/30 bg-primary/10 text-primary rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium">
+                {countdownLabel}
               </span>
             )}
           </div>

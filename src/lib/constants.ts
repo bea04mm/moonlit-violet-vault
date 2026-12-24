@@ -14,10 +14,10 @@ import type { MediaType, MediaStatus } from "@/lib/supabase/database.types"
 export const STATUS_LABELS: Record<MediaStatus, string> = {
   watched: "Watched",
   watching: "Watching",
-  want_to_watch: "Want to Watch",
+  want_to_watch: "To Watch",
   read: "Read",
   reading: "Reading",
-  want_to_read: "Want to Read",
+  want_to_read: "To Read",
   dropped: "Dropped",
   on_hold: "On Hold",
   want_to_cook: "Want to Cook",

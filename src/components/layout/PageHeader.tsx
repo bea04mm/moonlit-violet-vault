@@ -29,15 +29,15 @@ export function PageHeader({
   const rightContent = children || action
 
   return (
-    <div className={`border-border mb-6 border-b pb-4 ${className}`.trim()}>
-      <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <h1 className="font-display text-heading pt-0.5 text-3xl font-bold tracking-tight sm:text-4xl">
+    <div className={`border-border mb-5 border-b pb-3.5 sm:mb-6 sm:pb-4 ${className}`.trim()}>
+      <div className="flex min-w-0 items-center justify-between gap-3 sm:items-end">
+        <div className="min-w-0 space-y-0.5 sm:space-y-1">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h1 className="font-display text-heading pt-0.5 text-2xl font-bold tracking-tight sm:text-4xl">
               {title}
             </h1>
             {accent && (
-              <span className="font-handwriting text-accent -rotate-1 text-2xl leading-none select-none">
+              <span className="font-handwriting text-accent -rotate-1 text-xl leading-none select-none sm:text-2xl">
                 {accent}
               </span>
             )}
@@ -45,9 +45,7 @@ export function PageHeader({
           {description && <p className="text-muted text-xs sm:text-[13px]">{description}</p>}
         </div>
 
-        {rightContent && (
-          <div className="flex shrink-0 items-center">{rightContent}</div>
-        )}
+        {rightContent && <div className="flex shrink-0 items-center">{rightContent}</div>}
       </div>
     </div>
   )

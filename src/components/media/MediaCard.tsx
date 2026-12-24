@@ -14,9 +14,11 @@ import type { MediaItem } from "@/lib/supabase/database.types"
 import { STATUS_LABELS, TYPE_LABELS } from "@/lib/constants"
 import {
   computeSeriesProgress,
+  formatEpisodeCountdown,
   formatRating,
   getCoverPlaceholder,
   getOptimizedCoverUrl,
+  getUpcomingEpisodeDate,
   hasAiredUnwatchedEpisode,
 } from "@/lib/utils/formatters"
 import { memo, useOptimistic, useState, useTransition } from "react"
@@ -90,6 +92,10 @@ export const MediaCard = memo(function MediaCard({
   const canQuickTick = isWatchingSeries && (Boolean(currentS) || !optimisticItem.season_progress)
   const creator = optimisticItem.author ?? optimisticItem.director
   const metaSummary = getMetaSummary(optimisticItem)
+  const countdownLabel =
+    optimisticItem.type === "series"
+      ? formatEpisodeCountdown(getUpcomingEpisodeDate(optimisticItem))
+      : null
 
   const handleQuickAddEpisode = (e?: React.SyntheticEvent | Event) => {
     e?.preventDefault()
@@ -179,7 +185,7 @@ export const MediaCard = memo(function MediaCard({
       try {
         await updateMediaProgress(item.id, { status: nextStatus }, item.type)
         toast.success(
-          nextStatus === "watched" ? "Moved to Watched" : "Moved to Want to Watch"
+          nextStatus === "watched" ? "Moved to Watched" : "Moved to To Watch"
         )
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : "Failed to update status")
@@ -220,7 +226,16 @@ export const MediaCard = memo(function MediaCard({
   }
 
   if (variant === "focus") {
-    return <MediaCardFocus {...baseProps} />
+    return (
+      <MediaCardFocus
+        {...baseProps}
+        onQuickCompleteMovie={
+          optimisticItem.type === "movie" && optimisticItem.status === "watching"
+            ? handleQuickToggleMovieStatus
+            : undefined
+        }
+      />
+    )
   }
 
   if (variant === "row") {
@@ -277,9 +292,9 @@ export const MediaCard = memo(function MediaCard({
             </span>
           )}
 
-          {!isDashboard && !hasNewEpisodes && isWaitingSeries && item.next_episode_air_date && (
-            <span className="absolute top-2 left-2 rounded-md border border-white/15 bg-black/65 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur-xs">
-              {new Date(item.next_episode_air_date).toLocaleDateString()}
+          {!isDashboard && !hasNewEpisodes && countdownLabel && (
+            <span className="absolute top-2 left-2 rounded-md border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-xs">
+              {countdownLabel}
             </span>
           )}
 
@@ -287,14 +302,14 @@ export const MediaCard = memo(function MediaCard({
             item.type === "movie" &&
             (item.status === "watched" || item.status === "want_to_watch") && (
               <VaultTooltip
-                label={item.status === "watched" ? "Move to Want to Watch" : "Mark as Watched"}
+                label={item.status === "watched" ? "Move to To Watch" : "Mark as Watched"}
                 enabled={!isUpdating}
               >
                 <button
                   type="button"
                   onClick={handleQuickToggleMovieStatus}
                   disabled={isUpdating}
-                  aria-label={item.status === "watched" ? "Move to Want to Watch" : "Mark as Watched"}
+                  aria-label={item.status === "watched" ? "Move to To Watch" : "Mark as Watched"}
                   className="hover:bg-primary hover:text-primary-fg absolute top-2 right-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-white/15 bg-black/65 text-white opacity-100 backdrop-blur-xs transition-all sm:opacity-0 sm:group-hover:opacity-100 disabled:opacity-50"
                 >
                   {item.status === "watched" ? <BookmarkBorderIcon sx={{ fontSize: 15 }} /> : <CheckIcon sx={{ fontSize: 15 }} />}

@@ -1,5 +1,6 @@
 /**
- * Status tabs, tag/creator filter toggles, sort selector, shelf/list view switcher,
+ * Status tabs, inline shelf search, favorites toggle, tag/creator filter toggles,
+ * sort selector (including Next Airing for series), shelf/list view switcher,
  * searchable filter tray, and active filter chips for `TabbedDashboard`.
  *
  * @packageDocumentation
@@ -14,9 +15,18 @@ import CloseIcon from "@mui/icons-material/Close"
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
 import GridViewIcon from "@mui/icons-material/GridView"
 import ViewListIcon from "@mui/icons-material/ViewList"
+import FavoriteIcon from "@mui/icons-material/Favorite"
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
 
-export const SORT_OPTIONS = ["date_added", "updated_at", "title", "release_year", "user_rating"] as const
+export const SORT_OPTIONS = [
+  "date_added",
+  "updated_at",
+  "title",
+  "release_year",
+  "user_rating",
+  "next_air_date",
+] as const
 export type SortOption = (typeof SORT_OPTIONS)[number]
 export const VIEW_MODES = ["shelf", "list"] as const
 export type ViewMode = (typeof VIEW_MODES)[number]
@@ -28,13 +38,23 @@ const SELECT_SX = {
   fontWeight: 500,
   borderRadius: "0.5rem",
   bgcolor: "transparent",
-  color: "var(--color-foreground)",
-  "&:hover, &.Mui-focused": { color: "var(--color-primary)", bgcolor: "var(--color-surface-elevated)" },
-  "& .MuiOutlinedInput-notchedOutline, &:hover .MuiOutlinedInput-notchedOutline, &.Mui-focused .MuiOutlinedInput-notchedOutline": {
-    border: "none",
+  color: "inherit",
+  "& .MuiOutlinedInput-notchedOutline, &:hover .MuiOutlinedInput-notchedOutline, &.Mui-focused .MuiOutlinedInput-notchedOutline":
+    {
+      border: "none",
+    },
+  "& .MuiSelect-select": {
+    py: "5px",
+    pl: "10px",
+    pr: "25px !important",
+    display: "flex",
+    alignItems: "center",
   },
-  "& .MuiSelect-select": { py: "5px", pl: 1.5, pr: "26px !important", display: "flex", alignItems: "center" },
-  "& .MuiSvgIcon-root": { color: "var(--color-primary)", fontSize: "1.1rem", right: "6px" },
+  "& .MuiSvgIcon-root": {
+    color: "currentColor",
+    fontSize: 15,
+    right: "7px",
+  },
 } as const
 
 const VIEW_OPTIONS = [
@@ -48,6 +68,10 @@ export interface GalleryFilterBarProps {
   tabCounts: Record<string, number>
   activeTabId: string
   onTabChange: (tabId: string) => void
+  searchQuery: string
+  onSearchChange: (query: string) => void
+  onlyFavorites: boolean
+  onToggleFavorites: () => void
   sortBy: SortOption
   onSortChange: (sort: SortOption) => void
   viewMode: ViewMode
@@ -77,6 +101,10 @@ export function GalleryFilterBar({
   tabCounts,
   activeTabId,
   onTabChange,
+  searchQuery,
+  onSearchChange,
+  onlyFavorites,
+  onToggleFavorites,
   sortBy,
   onSortChange,
   viewMode,
@@ -94,6 +122,7 @@ export function GalleryFilterBar({
 }: GalleryFilterBarProps) {
   const [openFilter, setOpenFilter] = useState<"tags" | "creator" | null>(null)
   const [filterQuery, setFilterQuery] = useState("")
+  const [sortOpen, setSortOpen] = useState(false)
 
   const selectedTagKeys = useMemo(() => new Set(selectedTags.map((t) => t.toLowerCase())), [selectedTags])
   const selectedCreatorKeys = useMemo(
@@ -141,6 +170,12 @@ export function GalleryFilterBar({
   ]
 
   const activeChips = [
+    ...(onlyFavorites
+      ? [{ key: "favorites", label: "Favorites only", onRemove: onToggleFavorites }]
+      : []),
+    ...(searchQuery.trim()
+      ? [{ key: "search", label: `Search: “${searchQuery.trim()}”`, onRemove: () => onSearchChange("") }]
+      : []),
     ...selectedTags.map((tag) => ({ key: `tag-${tag}`, label: `Tag: ${tag}`, onRemove: () => onToggleTag(tag) })),
     ...(creatorConfig
       ? selectedCreators.map((creator) => ({ key: `creator-${creator}`, label: `${creatorConfig.label}: ${creator}`, onRemove: () => onToggleCreator(creator) }))
@@ -151,9 +186,9 @@ export function GalleryFilterBar({
 
   return (
     <>
-      <div className="border-border mb-6 flex flex-col justify-between gap-2 border-b sm:flex-row sm:items-end">
+      <div className="mb-5 space-y-2.5 sm:mb-6 sm:space-y-0 sm:border-border sm:flex sm:flex-row sm:items-end sm:justify-between sm:gap-2 sm:border-b">
         {/* Underline Status Tabs */}
-        <div className="custom-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
+        <div className="border-border custom-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto border-b sm:border-b-0">
           {tabs.map((tab) => {
             const count = tabCounts[tab.id] ?? 0
             const isActive = activeTabId === tab.id
@@ -190,81 +225,148 @@ export function GalleryFilterBar({
           })}
         </div>
 
-        {/* Filters, Sort, and Shelf/List Toggle */}
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-2">
-          {filterToggles.map((toggle) => {
-            const isOpen = openFilter === toggle.id
-            const isHighlighted = toggle.count > 0 || isOpen
-            return (
-              <VaultTooltip key={toggle.id} label={toggle.tooltip} placement="bottom">
+        {/* Search, Favorites, Filters, Sort, and Shelf/List Toggle */}
+        <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1.5 sm:pb-2">
+          {/* Mobile Row 1: Full-width Search + Favorites + View Toggle */}
+          <div className="flex items-center gap-1.5 sm:contents">
+            <div className="relative min-w-0 flex-1 sm:flex-initial">
+              <SearchIcon
+                sx={{ fontSize: 14 }}
+                className="text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && searchQuery) onSearchChange("")
+                }}
+                placeholder="Filter shelf..."
+                aria-label={`Search ${type} shelf`}
+                className="border-border bg-surface text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/25 h-8 w-full rounded-lg border pr-6 pl-7 text-xs transition-all focus:ring-2 focus:outline-none sm:w-40 sm:focus:w-52"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => {
-                    setFilterQuery("")
-                    setOpenFilter((prev) => (prev === toggle.id ? null : toggle.id))
-                  }}
-                  className={`flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    isHighlighted
-                      ? "bg-primary/12 text-primary border-primary/35 font-semibold"
-                      : "border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated"
-                  }`}
+                  onClick={() => onSearchChange("")}
+                  aria-label="Clear shelf search"
+                  className="text-muted hover:text-foreground absolute top-1/2 right-1.5 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded transition-colors"
                 >
-                  <span>{toggle.label}</span>
-                  {toggle.count > 0 && (
-                    <span className="bg-primary/20 text-primary flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold">
-                      {toggle.count}
-                    </span>
-                  )}
-                  <KeyboardArrowDownIcon
-                    sx={{ fontSize: 15 }}
-                    className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
-                  />
+                  <CloseIcon sx={{ fontSize: 12 }} />
                 </button>
-              </VaultTooltip>
-            )
-          })}
+              )}
+            </div>
 
-          <FormControl size="small" className="border-border bg-surface shrink-0 rounded-lg border">
-            <Select
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value as SortOption)}
-              displayEmpty
-              sx={SELECT_SX}
+            <VaultTooltip label={onlyFavorites ? "Showing favorites only" : "Filter favorites"} placement="bottom">
+              <button
+                type="button"
+                onClick={onToggleFavorites}
+                aria-pressed={onlyFavorites}
+                aria-label="Toggle favorites filter"
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors ${
+                  onlyFavorites
+                    ? "border-rose-500/40 bg-rose-500/12 text-rose-500"
+                    : "border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated"
+                }`}
+              >
+                {onlyFavorites ? (
+                  <FavoriteIcon sx={{ fontSize: 15 }} />
+                ) : (
+                  <FavoriteBorderIcon sx={{ fontSize: 15 }} />
+                )}
+              </button>
+            </VaultTooltip>
+
+            <div
+              className="border-border bg-surface flex h-8 shrink-0 items-center gap-0.5 rounded-lg border px-0.5 sm:order-last"
+              role="group"
+              aria-label="View layout"
             >
-              <MenuItem value="date_added">Recently Added</MenuItem>
-              <MenuItem value="updated_at">Last Modified</MenuItem>
-              <MenuItem value="title">Title (A-Z)</MenuItem>
-              <MenuItem value="release_year">Release Year (Newest)</MenuItem>
-              <MenuItem value="user_rating">Rating (Highest)</MenuItem>
-            </Select>
-          </FormControl>
+              {VIEW_OPTIONS.map(({ mode, label, Icon, iconSize }) => (
+                <VaultTooltip key={mode} label={label} placement="bottom">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onViewModeChange(mode)
+                      document.cookie = `vault-view-${type}=${mode}; path=/; max-age=31536000; SameSite=Lax`
+                    }}
+                    aria-label={label}
+                    aria-pressed={viewMode === mode}
+                    className={`flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-md transition-colors ${
+                      viewMode === mode
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted hover:text-foreground hover:bg-surface-elevated"
+                    }`}
+                  >
+                    <Icon sx={{ fontSize: iconSize }} />
+                  </button>
+                </VaultTooltip>
+              ))}
+            </div>
+          </div>
 
-          <div
-            className="border-border bg-surface flex h-8 shrink-0 items-center gap-0.5 rounded-lg border px-0.5"
-            role="group"
-            aria-label="View layout"
-          >
-            {VIEW_OPTIONS.map(({ mode, label, Icon, iconSize }) => (
-              <VaultTooltip key={mode} label={label} placement="bottom">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onViewModeChange(mode)
-                    document.cookie = `vault-view-${type}=${mode}; path=/; max-age=31536000; SameSite=Lax`
-                  }}
-                  aria-label={label}
-                  aria-pressed={viewMode === mode}
-                  className={`flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-md transition-colors ${
-                    viewMode === mode
-                      ? "bg-primary/15 text-primary"
-                      : "text-muted hover:text-foreground hover:bg-surface-elevated"
-                  }`}
-                >
-                  <Icon sx={{ fontSize: iconSize }} />
-                </button>
-              </VaultTooltip>
-            ))}
+          {/* Mobile Row 2: Filter Toggles + Sort */}
+          <div className="flex items-center justify-between gap-1.5 sm:contents">
+            <div className="flex items-center gap-1.5 sm:contents">
+              {filterToggles.map((toggle) => {
+                const isOpen = openFilter === toggle.id
+                const isHighlighted = toggle.count > 0 || isOpen
+                return (
+                  <VaultTooltip key={toggle.id} label={toggle.tooltip} placement="bottom">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => {
+                        setFilterQuery("")
+                        setOpenFilter((prev) => (prev === toggle.id ? null : toggle.id))
+                      }}
+                      className={`flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                        isHighlighted
+                          ? "bg-primary/12 text-primary border-primary/35 font-semibold"
+                          : "border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated"
+                      }`}
+                    >
+                      <span>{toggle.label}</span>
+                      {toggle.count > 0 && (
+                        <span className="bg-primary/20 text-primary flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold">
+                          {toggle.count}
+                        </span>
+                      )}
+                      <KeyboardArrowDownIcon
+                        sx={{ fontSize: 15 }}
+                        className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                  </VaultTooltip>
+                )
+              })}
+            </div>
+
+            <VaultTooltip label="Sort items" enabled={!sortOpen} placement="bottom">
+              <div className="border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated flex h-8 shrink-0 items-center rounded-lg border transition-colors">
+                <FormControl size="small">
+                  <Select
+                    value={sortBy}
+                    open={sortOpen}
+                    onOpen={() => setSortOpen(true)}
+                    onClose={() => setSortOpen(false)}
+                    onChange={(e) => onSortChange(e.target.value as SortOption)}
+                    displayEmpty
+                    IconComponent={KeyboardArrowDownIcon}
+                    sx={SELECT_SX}
+                  >
+                    <MenuItem value="date_added">Recently Added</MenuItem>
+                    <MenuItem value="updated_at">Last Modified</MenuItem>
+                    {type === "series" && (
+                      <MenuItem value="next_air_date">Next Airing (Soonest)</MenuItem>
+                    )}
+                    <MenuItem value="title">Title (A-Z)</MenuItem>
+                    <MenuItem value="release_year">Release Year (Newest)</MenuItem>
+                    <MenuItem value="user_rating">Rating (Highest)</MenuItem>
+                  </Select>
+                </FormControl>
+              </div>
+            </VaultTooltip>
           </div>
         </div>
       </div>

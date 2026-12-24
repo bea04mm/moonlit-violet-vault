@@ -1,6 +1,6 @@
 /**
  * Movies gallery — server-fetched list rendered in a TabbedDashboard
- * with tabs for Want to Watch, Watching, Watched, and Other.
+ * with tabs for To Watch, Watching, and Watched.
  *
  * @packageDocumentation
  */

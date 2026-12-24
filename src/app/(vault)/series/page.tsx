@@ -1,6 +1,6 @@
 /**
  * TV Series gallery — server-fetched list with tabs:
- * Watching, Want to Watch, Waiting (returning series), Ended, and Other.
+ * Watching, To Watch, Waiting (returning series), and Ended.
  *
  * @packageDocumentation
  */

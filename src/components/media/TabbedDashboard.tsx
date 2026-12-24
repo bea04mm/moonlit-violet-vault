@@ -9,7 +9,13 @@ import { GalleryFilterBar, SORT_OPTIONS, VIEW_MODES, type ViewMode, type FacetOp
 import { PageHeader } from "@/components/layout/PageHeader"
 import SyncIcon from "@mui/icons-material/Sync"
 import { syncAllSeriesAction, syncAllMoviesAction } from "@/lib/actions/mediaSyncActions"
-import { parseCreators, hasAiredUnwatchedEpisode, getLastModifiedTime } from "@/lib/utils/formatters"
+import { syncAllBooksAction } from "@/lib/actions/bookActions"
+import {
+  parseCreators,
+  hasAiredUnwatchedEpisode,
+  getLastModifiedTime,
+  getUpcomingEpisodeDate,
+} from "@/lib/utils/formatters"
 import { usePersistedSort } from "@/lib/hooks/usePersistedSort"
 import { toast } from "sonner"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
@@ -42,7 +48,7 @@ const TABS_BY_TYPE: Record<MediaType, TabConfig[]> = {
       filterFn: (i) =>
         i.status === "watching" || (i.status === "watched" && hasAiredUnwatchedEpisode(i)),
     },
-    { id: "want_to_watch", label: "Want to Watch", filterFn: (i) => i.status === "want_to_watch" },
+    { id: "want_to_watch", label: "To Watch", filterFn: (i) => i.status === "want_to_watch" },
     {
       id: "waiting",
       label: "Waiting",
@@ -59,19 +65,17 @@ const TABS_BY_TYPE: Record<MediaType, TabConfig[]> = {
         i.tmdb_status !== "Returning Series" &&
         !hasAiredUnwatchedEpisode(i),
     },
-    { id: "other", label: "Other", filterFn: (i) => i.status === "dropped" || i.status === "on_hold" },
   ],
   movie: [
-    { id: "want_to_watch", label: "Want to Watch", filterFn: (i) => i.status === "want_to_watch" },
+    { id: "want_to_watch", label: "To Watch", filterFn: (i) => i.status === "want_to_watch" },
     { id: "watching", label: "Watching", filterFn: (i) => i.status === "watching" },
     { id: "watched", label: "Watched", filterFn: (i) => i.status === "watched" },
-    { id: "other", label: "Other", filterFn: (i) => i.status === "dropped" || i.status === "on_hold" },
   ],
   book: [
     { id: "reading", label: "Reading", filterFn: (i) => i.status === "reading" },
-    { id: "want_to_read", label: "Want to Read", filterFn: (i) => i.status === "want_to_read" },
+    { id: "want_to_read", label: "To Read", filterFn: (i) => i.status === "want_to_read" },
     { id: "read", label: "Read", filterFn: (i) => i.status === "read" },
-    { id: "other", label: "Other", filterFn: (i) => i.status === "dropped" || i.status === "on_hold" },
+    { id: "dropped", label: "Dropped", filterFn: (i) => i.status === "dropped" },
   ],
   recipe: [
     { id: "want_to_cook", label: "To Cook", filterFn: (i) => i.status === "want_to_cook" },
@@ -79,11 +83,14 @@ const TABS_BY_TYPE: Record<MediaType, TabConfig[]> = {
   ],
 }
 
-const CREATOR_FILTER_CONFIG: Partial<
-  Record<MediaType, { field: CreatorField; label: string; plural: string }>
+const CREATOR_FILTER_CONFIG: Record<
+  MediaType,
+  { field: CreatorField; label: string; plural: string }
 > = {
   book: { field: "author", label: "Author", plural: "authors" },
   movie: { field: "director", label: "Director", plural: "directors" },
+  series: { field: "director", label: "Creator", plural: "creators" },
+  recipe: { field: "author", label: "Source", plural: "sources" },
 }
 
 const SYNC_CONFIG: Partial<
@@ -103,6 +110,12 @@ const SYNC_CONFIG: Partial<
     pendingLabel: "Updating...",
     tooltip: "Update all movies with TMDB metadata, directors, and posters",
     action: syncAllMoviesAction,
+  },
+  book: {
+    label: "Update Books",
+    pendingLabel: "Updating...",
+    tooltip: "Update books with high-res covers, page counts, and metadata",
+    action: syncAllBooksAction,
   },
 }
 
@@ -168,21 +181,29 @@ export function TabbedDashboardLoading({
           />
         )}
 
-        <div className="border-border mb-6 flex flex-col justify-between gap-3 border-b pb-2.5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-4 overflow-hidden">
+        <div className="mb-5 space-y-2.5 sm:border-border sm:mb-6 sm:flex sm:flex-row sm:items-end sm:justify-between sm:gap-2 sm:space-y-0 sm:border-b">
+          <div className="border-border flex items-center gap-4 overflow-hidden border-b py-2.5 sm:border-b-0">
             {tabs.map((tab) => (
               <Skeleton
                 key={tab.id}
-                className={`h-5 shrink-0 ${tab.label.length > 10 ? "w-24" : "w-16"}`}
+                className={`h-4 shrink-0 ${tab.label.length > 10 ? "w-24" : "w-16"}`}
               />
             ))}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Skeleton className="h-7 w-14" />
-            {hasCreatorFilter && <Skeleton className="h-7 w-18" />}
-            <Skeleton className="h-7 w-32" />
-            <Skeleton className="h-7 w-14" />
-            <Skeleton className="h-8 w-[72px] rounded-lg" />
+
+          <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1.5 sm:pb-2">
+            <div className="flex items-center gap-1.5 sm:contents">
+              <Skeleton className="h-8 flex-1 rounded-lg sm:w-40 sm:flex-initial" />
+              <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
+              <Skeleton className="h-8 w-15 shrink-0 rounded-lg sm:order-last" />
+            </div>
+            <div className="flex items-center justify-between gap-1.5 sm:contents">
+              <div className="flex items-center gap-1.5 sm:contents">
+                <Skeleton className="h-8 w-16 rounded-lg" />
+                {hasCreatorFilter && <Skeleton className="h-8 w-20 rounded-lg" />}
+              </div>
+              <Skeleton className="h-8 w-32 rounded-lg" />
+            </div>
           </div>
         </div>
 
@@ -222,6 +243,8 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
   const [sortBy, setSortBy] = usePersistedSort(`vault-sort-${type}`, "date_added", SORT_OPTIONS)
   const [viewMode, setViewMode] = usePersistedSort<ViewMode>(`vault-view-${type}`, "shelf", VIEW_MODES)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [searchQuery, setSearchQuery] = useState("")
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
 
   const selectedCreators = useMemo(
@@ -322,6 +345,8 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
   const clearCreators = () => syncUrl(activeTabId, [])
   const clearAllFilters = () => {
     setSelectedTags([])
+    setSearchQuery("")
+    setOnlyFavorites(false)
     syncUrl(activeTabId, [])
   }
 
@@ -362,6 +387,24 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
   const filteredItems = useMemo(() => {
     let result = tabItems
 
+    if (onlyFavorites) {
+      result = result.filter((item) => item.is_favorite)
+    }
+
+    const q = searchQuery.trim().toLowerCase()
+    if (q) {
+      result = result.filter((item) =>
+        [
+          item.title,
+          item.original_title,
+          item.author,
+          item.director,
+          ...(item.tags || []),
+          ...(item.genres || []),
+        ].some((field) => field?.toLowerCase().includes(q))
+      )
+    }
+
     if (selectedTags.length > 0) {
       result = result.filter((item) => {
         const itemTagKeys = new Set(
@@ -382,6 +425,14 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
     }
 
     return [...result].sort((a, b) => {
+      if (sortBy === "next_air_date") {
+        const aDate = getUpcomingEpisodeDate(a)?.slice(0, 10)
+        const bDate = getUpcomingEpisodeDate(b)?.slice(0, 10)
+        if (aDate && bDate) return aDate.localeCompare(bDate) || a.title.localeCompare(b.title)
+        if (aDate) return -1
+        if (bDate) return 1
+        return getLastModifiedTime(b) - getLastModifiedTime(a)
+      }
       if (sortBy === "updated_at") {
         return getLastModifiedTime(b) - getLastModifiedTime(a) || a.id.localeCompare(b.id)
       }
@@ -390,9 +441,11 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
       if (sortBy === "user_rating") return (b.user_rating || 0) - (a.user_rating || 0)
       return new Date(b.date_added).getTime() - new Date(a.date_added).getTime()
     })
-  }, [tabItems, selectedTags, creatorConfig, selectedCreatorKeys, sortBy])
+  }, [tabItems, onlyFavorites, searchQuery, selectedTags, creatorConfig, selectedCreatorKeys, sortBy])
 
   const emptyParts: string[] = []
+  if (onlyFavorites) emptyParts.push("favorites")
+  if (searchQuery.trim()) emptyParts.push(`“${searchQuery.trim()}”`)
   if (selectedTags.length > 0) emptyParts.push("selected tags")
   if (creatorConfig && selectedCreators.length > 0) {
     emptyParts.push(`${creatorConfig.label.toLowerCase()} (${selectedCreators.join(", ")})`)
@@ -433,6 +486,10 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
           tabCounts={tabCounts}
           activeTabId={activeTabId}
           onTabChange={handleTabChange}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onlyFavorites={onlyFavorites}
+          onToggleFavorites={() => setOnlyFavorites((v) => !v)}
           sortBy={sortBy}
           onSortChange={setSortBy}
           viewMode={viewMode}

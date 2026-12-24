@@ -1,6 +1,6 @@
 /**
  * Books gallery — server-fetched list rendered in a TabbedDashboard
- * with tabs for Reading, Want to Read, Read, and Other.
+ * with tabs for Reading, To Read, Read, and Dropped.
  *
  * @packageDocumentation
  */
