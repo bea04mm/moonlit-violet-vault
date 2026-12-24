@@ -13,9 +13,8 @@
 "use client"
 
 import { useState } from "react"
-import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
-import type { MediaItem, MediaStatus, SeasonData } from "@/lib/supabase/database.types"
+import type { MediaItem, MediaStatus } from "@/lib/supabase/database.types"
 import { updateMediaProgress } from "@/lib/actions/mediaActions"
 import { STATUS_LABELS, STATUS_COLORS } from "@/lib/constants"
 import { toast } from "sonner"
@@ -30,13 +29,7 @@ import AccessTimeIcon from "@mui/icons-material/AccessTime"
 import { DatePicker } from "@mui/x-date-pickers/DatePicker"
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
-import { SeriesEpisodeTrackerSkeleton } from "@/components/ui/Skeleton"
 import dayjs from "dayjs"
-
-const SeriesEpisodeTracker = dynamic(
-  () => import("./SeriesEpisodeTracker").then((m) => m.SeriesEpisodeTracker),
-  { ssr: false, loading: () => <SeriesEpisodeTrackerSkeleton /> }
-)
 
 export interface ProgressLoggerProps {
   item: MediaItem
@@ -68,10 +61,22 @@ const WATCH_SUGGESTED_TAGS = [
   "Documentary",
 ]
 
+const RECIPE_SUGGESTED_TAGS = [
+  "Quick Meal",
+  "Comfort Food",
+  "Healthy",
+  "Baking",
+  "Dessert",
+  "Vegetarian",
+  "Meal Prep",
+  "Dinner",
+]
+
 const RATING_LABELS = ["", "Not for me", "Okay", "Good", "Great", "Loved it"]
 
-const BOOK_STATUSES: MediaStatus[] = ["want_to_read", "reading", "read", "on_hold", "dropped"]
-const WATCH_STATUSES: MediaStatus[] = ["want_to_watch", "watching", "watched", "on_hold", "dropped"]
+const BOOK_STATUSES: MediaStatus[] = ["want_to_read", "reading", "read", "dropped"]
+const WATCH_STATUSES: MediaStatus[] = ["want_to_watch", "watching", "watched"]
+const RECIPE_STATUSES: MediaStatus[] = ["want_to_cook", "cooked"]
 
 const todayDateString = () => {
   const d = new Date()
@@ -101,8 +106,27 @@ export function ProgressLogger({
   const [hoverRating, setHoverRating] = useState<number>(0)
   const [review, setReview] = useState<string>(item.user_notes || "")
   const [savedReview, setSavedReview] = useState<string>(item.user_notes || "")
-  const defaultTags = item.type === "book" ? BOOK_SUGGESTED_TAGS : WATCH_SUGGESTED_TAGS
-  const [tags, setTags] = useState<string[]>(item.tags || [])
+  const defaultTags =
+    item.type === "book"
+      ? BOOK_SUGGESTED_TAGS
+      : item.type === "recipe"
+        ? RECIPE_SUGGESTED_TAGS
+        : WATCH_SUGGESTED_TAGS
+  const initialGenres = item.genres ?? []
+  const [tags, setTags] = useState<string[]>(() => {
+    const seen = new Set<string>()
+    const merged: string[] = []
+    for (const raw of [...initialGenres, ...(item.tags ?? [])]) {
+      const clean = raw?.trim()
+      if (!clean) continue
+      const key = clean.toLowerCase()
+      if (!seen.has(key)) {
+        seen.add(key)
+        merged.push(clean)
+      }
+    }
+    return merged
+  })
   const [tagInput, setTagInput] = useState("")
   const [runtimeMinutes, setRuntimeMinutes] = useState<number>(item.runtime_minutes || 0)
 
@@ -114,7 +138,12 @@ export function ProgressLogger({
   )
 
   const hasUnsavedNotes = review !== savedReview
-  const statusOptions = item.type === "book" ? BOOK_STATUSES : WATCH_STATUSES
+  const statusOptions =
+    item.type === "book"
+      ? BOOK_STATUSES
+      : item.type === "recipe"
+        ? RECIPE_STATUSES
+        : WATCH_STATUSES
   const durationBadge = formatDaysBetween(startDate, endDate)
   const activeRating = hoverRating || rating
 
@@ -136,7 +165,10 @@ export function ProgressLogger({
     if ((newStatus === "reading" || newStatus === "watching") && !startDate) {
       setStartDate(todayDateString())
     }
-    if ((newStatus === "read" || newStatus === "watched") && !endDate) {
+    if (
+      (newStatus === "read" || newStatus === "watched" || newStatus === "cooked") &&
+      !endDate
+    ) {
       setEndDate(todayDateString())
     }
   }
@@ -147,22 +179,26 @@ export function ProgressLogger({
     commitUpdate({ [field]: val ? new Date(`${val}T12:00:00`).toISOString() : null })
   }
 
+  const commitCombinedTags = (next: string[]) => {
+    setTags(next)
+    const genreKeySet = new Set(initialGenres.map((g) => g.trim().toLowerCase()))
+    const nextGenres = next.filter((t) => genreKeySet.has(t.toLowerCase()))
+    const nextTags = next.filter((t) => !genreKeySet.has(t.toLowerCase()))
+    commitUpdate({ genres: nextGenres, tags: nextTags })
+  }
+
   const handleAddTag = (raw: string) => {
     const clean = raw.trim()
     if (!clean || tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
       setTagInput("")
       return
     }
-    const next = [...tags, clean]
-    setTags(next)
     setTagInput("")
-    commitUpdate({ tags: next })
+    commitCombinedTags([...tags, clean])
   }
 
   const handleRemoveTag = (tagToRemove: string) => {
-    const next = tags.filter((t) => t !== tagToRemove)
-    setTags(next)
-    commitUpdate({ tags: next })
+    commitCombinedTags(tags.filter((t) => t !== tagToRemove))
   }
 
   async function handleSaveNotes() {
@@ -296,7 +332,11 @@ export function ProgressLogger({
             <div className="flex items-baseline gap-2">
               <span className={SECTION_HEADING_CLASS}>
                 <CalendarTodayIcon sx={{ fontSize: 16 }} className="text-primary shrink-0" />
-                {item.type === "book" ? "Reading Dates" : "Watch Dates"}
+                {item.type === "book"
+                  ? "Reading Dates"
+                  : item.type === "recipe"
+                    ? "Cooking Dates"
+                    : "Watch Dates"}
               </span>
               <span className="font-handwriting text-accent text-base leading-none select-none">
                 timeline
@@ -452,20 +492,7 @@ export function ProgressLogger({
         </div>
       </div>
 
-      {/* Series Episode Tracker & Movie/Series Runtime */}
-      {item.type === "series" && (
-        <div className="border-border bg-surface/90 rounded-2xl border p-4 shadow-xs">
-          <SeriesEpisodeTracker
-            initialSeasonProgress={(item.season_progress as Record<string, SeasonData>) || {}}
-            initialEpisodesSeen={item.episodes_seen || 0}
-            initialEpisodeCount={item.episode_count || 0}
-            status={status}
-            onStatusChange={updateStatus}
-            onCommit={commitUpdate}
-          />
-        </div>
-      )}
-
+      {/* Movie/Series Runtime */}
       {(item.type === "movie" || item.type === "series") && (
         <div className="border-border bg-surface/90 rounded-2xl border p-4 shadow-xs">
           <div className="mb-1.5 flex items-baseline gap-2">

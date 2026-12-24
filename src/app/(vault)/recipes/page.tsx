@@ -1,5 +1,5 @@
 /**
- * Recipes gallery — server-fetched list with tabs: Want to Cook, Cooked, Other.
+ * Recipes gallery — server-fetched list with tabs: To Cook, Cooked.
  *
  * @packageDocumentation
  */

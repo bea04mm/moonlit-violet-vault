@@ -36,7 +36,13 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
     try {
       const formData = new FormData(e.currentTarget)
       const title = formData.get("title") as string
+      const author = (formData.get("author") as string | null)?.trim() || null
       const cover_url = formData.get("cover_url") as string
+      const recipe_yield = (formData.get("recipe_yield") as string | null)?.trim() || null
+      const prepRaw = Number(formData.get("prep_time_minutes"))
+      const cookRaw = Number(formData.get("cook_time_minutes"))
+      const prep_time_minutes = Number.isFinite(prepRaw) && prepRaw > 0 ? Math.round(prepRaw) : null
+      const cook_time_minutes = Number.isFinite(cookRaw) && cookRaw > 0 ? Math.round(cookRaw) : null
       const ingredientsStr = formData.get("ingredients") as string
       const instructionsStr = formData.get("instructions") as string
 
@@ -53,12 +59,20 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
             .filter(Boolean)
         : []
 
-      await updateMediaProgress(item.id, {
-        title,
-        cover_url: cover_url || undefined,
-        ingredients,
-        instructions,
-      })
+      await updateMediaProgress(
+        item.id,
+        {
+          title,
+          author,
+          cover_url: cover_url || null,
+          recipe_yield,
+          prep_time_minutes,
+          cook_time_minutes,
+          ingredients,
+          instructions,
+        },
+        "recipe"
+      )
 
       toast.success("Recipe updated!")
       router.push(`/recipes/${item.id}`)
@@ -88,18 +102,78 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <label htmlFor="title" className="text-foreground text-xs font-semibold">
-            Recipe Title *
-          </label>
-          <input
-            id="title"
-            name="title"
-            required
-            type="text"
-            defaultValue={item.title}
-            className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
-          />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label htmlFor="title" className="text-foreground text-xs font-semibold">
+              Recipe Title *
+            </label>
+            <input
+              id="title"
+              name="title"
+              required
+              type="text"
+              defaultValue={item.title}
+              className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="author" className="text-foreground text-xs font-semibold">
+              Source / Chef (Optional)
+            </label>
+            <input
+              id="author"
+              name="author"
+              type="text"
+              defaultValue={item.author || ""}
+              placeholder="e.g., Grandma, NYT Cooking, Ottolenghi"
+              className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <label htmlFor="recipe_yield" className="text-foreground text-xs font-semibold">
+              Yield / Servings
+            </label>
+            <input
+              id="recipe_yield"
+              name="recipe_yield"
+              type="text"
+              defaultValue={item.recipe_yield || ""}
+              placeholder="e.g., 4 servings"
+              className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="prep_time_minutes" className="text-foreground text-xs font-semibold">
+              Prep Time (min)
+            </label>
+            <input
+              id="prep_time_minutes"
+              name="prep_time_minutes"
+              type="number"
+              min="0"
+              defaultValue={item.prep_time_minutes ?? ""}
+              placeholder="15"
+              className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="cook_time_minutes" className="text-foreground text-xs font-semibold">
+              Cook Time (min)
+            </label>
+            <input
+              id="cook_time_minutes"
+              name="cook_time_minutes"
+              type="number"
+              min="0"
+              defaultValue={item.cook_time_minutes ?? ""}
+              placeholder="30"
+              className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">

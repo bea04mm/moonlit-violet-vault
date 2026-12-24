@@ -187,3 +187,186 @@ export async function ingestExtractedTitle(item: any) {
     return { success: false, error: error.message }
   }
 }
+
+export interface ScrapedRecipeData {
+  title: string
+  author?: string
+  cover_url?: string
+  recipe_yield?: string
+  prep_time_minutes?: number
+  cook_time_minutes?: number
+  ingredients: string[]
+  instructions: string[]
+}
+
+function parseIsoDurationMinutes(raw: unknown): number | undefined {
+  if (typeof raw === "number" && raw > 0) return Math.round(raw)
+  if (typeof raw !== "string") return undefined
+  const match = raw.match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/i)
+  if (!match) return undefined
+  const mins =
+    Number(match[1] || 0) * 1440 + Number(match[2] || 0) * 60 + Number(match[3] || 0)
+  return mins > 0 ? mins : undefined
+}
+
+function findRecipeJsonLd(node: any): any {
+  if (!node) return null
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = findRecipeJsonLd(item)
+      if (found) return found
+    }
+    return null
+  }
+  if (typeof node === "object") {
+    const type = node["@type"]
+    if (type === "Recipe" || (Array.isArray(type) && type.includes("Recipe"))) return node
+    if (node["@graph"]) return findRecipeJsonLd(node["@graph"])
+  }
+  return null
+}
+
+function flattenInstructions(raw: any): string[] {
+  if (!raw) return []
+  if (typeof raw === "string") {
+    return raw
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+  }
+  if (Array.isArray(raw)) return raw.flatMap(flattenInstructions)
+  if (typeof raw === "object") {
+    if (Array.isArray(raw.itemListElement)) return flattenInstructions(raw.itemListElement)
+    const text = raw.text || raw.name
+    return typeof text === "string" && text.trim() ? [text.trim()] : []
+  }
+  return []
+}
+
+/**
+ * Extracts structured recipe data from a recipe webpage URL using Schema.org JSON-LD
+ * first, falling back to Gemini extraction on cleaned page text when JSON-LD is absent.
+ */
+export async function scrapeRecipeFromUrlAction(
+  url: string
+): Promise<{ success: boolean; data?: ScrapedRecipeData; error?: string }> {
+  try {
+    const parsedUrl = new URL(url.trim())
+    const hostAuthor = parsedUrl.hostname.replace(/^www\./, "")
+    const res = await fetch(parsedUrl.toString(), {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml",
+      },
+      cache: "no-store",
+    })
+    if (!res.ok) {
+      return { success: false, error: `Could not load recipe URL (HTTP ${res.status}).` }
+    }
+    const html = await res.text()
+
+    // 1. Fast & exact Schema.org application/ld+json Recipe parser
+    const ldMatches = html.matchAll(
+      /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+    )
+    for (const match of ldMatches) {
+      try {
+        const parsed = JSON.parse(match[1].trim())
+        const recipe = findRecipeJsonLd(parsed)
+        if (recipe && recipe.name) {
+          const rawImg = Array.isArray(recipe.image) ? recipe.image[0] : recipe.image
+          const coverUrl =
+            typeof rawImg === "string" ? rawImg : typeof rawImg?.url === "string" ? rawImg.url : undefined
+          const rawAuthor = Array.isArray(recipe.author) ? recipe.author[0] : recipe.author
+          const author =
+            (typeof rawAuthor === "string" ? rawAuthor : rawAuthor?.name) || hostAuthor
+          const rawYield = Array.isArray(recipe.recipeYield)
+            ? recipe.recipeYield[0]
+            : recipe.recipeYield
+
+          return {
+            success: true,
+            data: {
+              title: String(recipe.name).trim(),
+              author: String(author).trim(),
+              cover_url: coverUrl,
+              recipe_yield: rawYield ? String(rawYield).trim() : undefined,
+              prep_time_minutes: parseIsoDurationMinutes(recipe.prepTime),
+              cook_time_minutes:
+                parseIsoDurationMinutes(recipe.cookTime) ??
+                parseIsoDurationMinutes(recipe.totalTime),
+              ingredients: Array.isArray(recipe.recipeIngredient)
+                ? recipe.recipeIngredient.map((s: any) => String(s).trim()).filter(Boolean)
+                : [],
+              instructions: flattenInstructions(recipe.recipeInstructions),
+            },
+          }
+        }
+      } catch {
+        // continue scanning other JSON-LD blocks
+      }
+    }
+
+    // 2. Gemini fallback on stripped HTML text
+    const apiKey =
+      process.env.GOOGLE_API_KEY ||
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      process.env.GEMINI_API_KEY
+    if (!apiKey) {
+      return {
+        success: false,
+        error: "No structured recipe metadata found on page (and Gemini API key is not configured).",
+      }
+    }
+
+    const ogImage = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1]
+    const cleanText = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 18000)
+
+    const genAI = new GoogleGenerativeAI(apiKey)
+    const prompt = `Extract the recipe from this webpage text (${hostAuthor}) and return ONLY a JSON object with keys:
+{"title": string, "author": string, "recipe_yield": string, "prep_time_minutes": number | null, "cook_time_minutes": number | null, "ingredients": string[], "instructions": string[]}
+
+Webpage text:
+${cleanText}`
+
+    for (const modelName of GEMINI_MODELS) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName })
+        const out = await model.generateContent(prompt)
+        const jsonText = out.response
+          .text()
+          .replace(/```(?:json)?\s*|\s*```/g, "")
+          .trim()
+        const obj = JSON.parse(jsonText)
+        if (obj?.title) {
+          return {
+            success: true,
+            data: {
+              title: String(obj.title).trim(),
+              author: String(obj.author || hostAuthor).trim(),
+              cover_url: ogImage,
+              recipe_yield: obj.recipe_yield ? String(obj.recipe_yield).trim() : undefined,
+              prep_time_minutes: obj.prep_time_minutes ? Number(obj.prep_time_minutes) : undefined,
+              cook_time_minutes: obj.cook_time_minutes ? Number(obj.cook_time_minutes) : undefined,
+              ingredients: Array.isArray(obj.ingredients) ? obj.ingredients.map(String) : [],
+              instructions: Array.isArray(obj.instructions) ? obj.instructions.map(String) : [],
+            },
+          }
+        }
+      } catch {
+        // try next fallback model
+      }
+    }
+
+    return { success: false, error: "Could not extract a recipe from that URL." }
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Invalid or unreachable recipe URL." }
+  }
+}
