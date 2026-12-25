@@ -7,7 +7,6 @@
 "use client"
 
 import { useState } from "react"
-import CloseIcon from "@mui/icons-material/Close"
 import MovieIcon from "@mui/icons-material/Movie"
 import EditIcon from "@mui/icons-material/Edit"
 import AddIcon from "@mui/icons-material/Add"
@@ -122,7 +121,12 @@ function FranchiseItemEditorForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs animate-fade-in">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs animate-fade-in"
+    >
       <div className="border-border bg-surface w-full max-w-lg space-y-4 rounded-2xl border p-5 shadow-2xl sm:p-6 max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="border-border flex items-center justify-between border-b pb-3">
@@ -144,13 +148,6 @@ function FranchiseItemEditorForm({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted hover:text-foreground rounded-lg p-1 transition-colors"
-          >
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </button>
         </div>
 
         {/* Form */}

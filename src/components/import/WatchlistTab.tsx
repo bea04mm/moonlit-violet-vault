@@ -7,6 +7,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Image from "next/image"
 import {
   importWatchlistBatch,
   previewWatchlistBatch,
@@ -211,7 +212,7 @@ export default function WatchlistTab() {
         <div className="bg-surface-elevated border-border inline-flex rounded-xl border p-1 text-xs">
           {(
             [
-              ["want_to_watch", "Want to Watch"],
+              ["want_to_watch", "To Watch"],
               ["watching", "Currently Watching"],
               ["watched", "Already Seen"],
             ] as const
@@ -355,11 +356,13 @@ export default function WatchlistTab() {
                     className="accent-primary h-3.5 w-3.5 shrink-0"
                   />
                   {p.coverUrl && (
-                    <img
+                    <Image
                       src={p.coverUrl}
                       alt=""
+                      width={32}
+                      height={44}
+                      unoptimized
                       className="border-border h-11 w-8 shrink-0 rounded border object-cover"
-                      loading="lazy"
                     />
                   )}
                   <div className="min-w-0 flex-1">

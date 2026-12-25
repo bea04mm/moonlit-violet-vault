@@ -1,6 +1,6 @@
 /**
  * Random backlog picker modal & global shake-to-pick listener.
- * Selects a random Movie (Want to Watch), Series (Want to Watch), or Book (Want to Read)
+ * Selects a random Movie (To Watch), Series (To Watch), or Book (To Read)
  * from the user's vault with type & length filters (persisted in localStorage) via button tap or mobile shake gesture.
  * The motion-sensor grant is also persisted so shake-to-pick stays enabled across app launches.
  *
@@ -14,7 +14,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import CasinoIcon from "@mui/icons-material/Casino"
-import CloseIcon from "@mui/icons-material/Close"
 import PlayArrowIcon from "@mui/icons-material/PlayArrow"
 import MenuBookIcon from "@mui/icons-material/MenuBook"
 import OpenInNewIcon from "@mui/icons-material/OpenInNew"
@@ -218,10 +217,7 @@ export function RandomPicker() {
 
   return (
     <>
-      <VaultTooltip
-        label={isTouchDevice ? "Pick something for me (or shake phone)" : "Pick something for me"}
-        placement="bottom"
-      >
+      <VaultTooltip label="Pick something for me" placement="bottom">
         <button
           type="button"
           onClick={handleOpen}
@@ -249,31 +245,21 @@ export function RandomPicker() {
               className="bg-surface-elevated border-border animate-slide-up flex w-full max-w-md flex-col gap-4 rounded-2xl border p-5 shadow-2xl"
             >
               {/* Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-baseline gap-2">
-                    <h2
-                      id="random-picker-title"
-                      className="font-display text-heading text-lg font-semibold tracking-tight"
-                    >
-                      Random Pick
-                    </h2>
-                    <span className="font-handwriting text-accent -rotate-1 text-xl leading-none select-none">
-                      fate decides
-                    </span>
-                  </div>
-                  <p className="text-muted mt-0.5 text-xs">
-                    From Want to Watch &amp; Want to Read lists
-                  </p>
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <h2
+                    id="random-picker-title"
+                    className="font-display text-heading text-lg font-semibold tracking-tight"
+                  >
+                    Random Pick
+                  </h2>
+                  <span className="font-handwriting text-accent -rotate-1 text-xl leading-none select-none">
+                    fate decides
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  aria-label="Close random picker"
-                  className="text-muted hover:text-foreground hover:bg-surface cursor-pointer rounded-lg p-1.5 transition-colors"
-                >
-                  <CloseIcon sx={{ fontSize: 18 }} />
-                </button>
+                <p className="text-muted mt-0.5 text-xs">
+                  From To Watch &amp; To Read lists
+                </p>
               </div>
 
               {/* Filter Pills */}
@@ -383,7 +369,7 @@ export function RandomPicker() {
                     nothing in this list yet
                   </p>
                   <p className="text-muted mt-1 text-xs">
-                    Add movies, series, or books to Want to Watch / Want to Read to get random picks.
+                    Add movies, series, or books to To Watch / To Read to get random picks.
                   </p>
                 </div>
               )}

@@ -7,6 +7,7 @@
 "use client"
 
 import { memo } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import type { FranchiseVaultItem } from "@/lib/actions/franchiseQueries"
 import TvIcon from "@mui/icons-material/Tv"
@@ -90,11 +91,13 @@ export const FranchiseItemRow = memo(function FranchiseItemRow({
         </span>
 
         {item.coverUrl && (
-          <img
+          <Image
             src={item.coverUrl}
             alt={item.title}
+            width={30}
+            height={44}
+            unoptimized
             className="border-border/50 bg-surface-elevated hidden h-11 w-7.5 shrink-0 rounded-sm border object-cover shadow-2xs sm:block"
-            loading="lazy"
           />
         )}
 

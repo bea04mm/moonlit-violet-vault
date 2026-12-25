@@ -13,7 +13,6 @@ import { toast } from "sonner"
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth"
 import SyncIcon from "@mui/icons-material/Sync"
 import ContentCopyIcon from "@mui/icons-material/ContentCopy"
-import CloseIcon from "@mui/icons-material/Close"
 
 interface SlateSyncModalProps {
   universe: string
@@ -38,18 +37,18 @@ export function SlateSyncModal({
   const [customMarkdown, setCustomMarkdown] = useState("")
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+    >
       <div className="border-border bg-surface w-full max-w-2xl space-y-4 rounded-2xl border p-5 shadow-2xl sm:p-6">
-        <div className="border-border flex items-center justify-between border-b pb-3">
-          <div className="flex items-center gap-2">
-            <CalendarMonthIcon sx={{ fontSize: 20 }} className="text-primary" />
-            <h3 className="font-display text-foreground text-base font-bold sm:text-lg">
-              Release Slate &amp; Vault Sync
-            </h3>
-          </div>
-          <button onClick={onClose} className="text-muted hover:text-foreground text-lg">
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </button>
+        <div className="border-border flex items-center gap-2 border-b pb-3">
+          <CalendarMonthIcon sx={{ fontSize: 20 }} className="text-primary" />
+          <h3 className="font-display text-foreground text-base font-bold sm:text-lg">
+            Release Slate &amp; Vault Sync
+          </h3>
         </div>
 
         {/* Modal Tabs */}
@@ -219,15 +218,17 @@ export function MarkdownExportModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+    >
       <div className="border-border bg-surface w-full max-w-2xl space-y-4 rounded-2xl border p-5 shadow-2xl sm:p-6">
-        <div className="border-border flex items-center justify-between border-b pb-3">
+        <div className="border-border border-b pb-3">
           <h3 className="font-display text-foreground text-base font-bold sm:text-lg">
             Export to VS Code / Obsidian Markdown
           </h3>
-          <button onClick={onClose} className="text-muted hover:text-foreground text-lg">
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </button>
         </div>
 
         <p className="text-muted text-xs">

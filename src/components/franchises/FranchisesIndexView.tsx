@@ -8,6 +8,7 @@
 "use client"
 
 import { useState, useMemo } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import HubIcon from "@mui/icons-material/Hub"
@@ -83,6 +84,7 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
     return Array.from(map.values())
   })
   const [searchQuery, setSearchQuery] = useState("")
+  const [sortOpen, setSortOpen] = useState(false)
   const [sortBy, setSortBy] = usePersistedSort(
     "vault-sort-franchises",
     "recent",
@@ -253,55 +255,59 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
           />
         </div>
 
-        <FormControl
-          size="small"
-          className="bg-surface border-border shrink-0 rounded-xl border shadow-2xs"
-        >
-          <Select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as FranchiseSortOption)}
-            inputProps={{ "aria-label": "Sort franchises" }}
-            sx={{
-              height: 36,
-              fontSize: "0.75rem",
-              fontWeight: 500,
-              borderRadius: "0.75rem",
-              bgcolor: "transparent",
-              color: "var(--color-foreground)",
-              "&:hover": {
-                color: "var(--color-primary)",
-                bgcolor: "var(--color-surface-elevated)",
-              },
-              "&.Mui-focused": {
-                color: "var(--color-primary)",
-                bgcolor: "var(--color-surface-elevated)",
-              },
-              "& .MuiOutlinedInput-notchedOutline": { border: "none" },
-              "&:hover .MuiOutlinedInput-notchedOutline": { border: "none" },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "none" },
-              "& .MuiSelect-select": {
-                py: "6px",
-                pl: 1.5,
-                pr: "28px !important",
-                display: "flex",
-                alignItems: "center",
-              },
-              "& .MuiSvgIcon-root": {
-                color: "var(--color-primary)",
-                fontSize: "1.1rem",
-                right: "6px",
-              },
-            }}
-          >
-            <MenuItem value="recent">Recently Added</MenuItem>
-            <MenuItem value="updated">Recently Updated</MenuItem>
-            <MenuItem value="name_asc">Name (A–Z)</MenuItem>
-            <MenuItem value="name_desc">Name (Z–A)</MenuItem>
-            <MenuItem value="progress_desc">Completion (Highest)</MenuItem>
-            <MenuItem value="titles_desc">Titles (Most)</MenuItem>
-            <MenuItem value="runtime_desc">Runtime (Longest)</MenuItem>
-          </Select>
-        </FormControl>
+        <VaultTooltip label="Sort franchises" enabled={!sortOpen} placement="bottom">
+          <div className="bg-surface border-border flex shrink-0 items-center rounded-xl border shadow-2xs">
+            <FormControl size="small">
+              <Select
+                value={sortBy}
+                open={sortOpen}
+                onOpen={() => setSortOpen(true)}
+                onClose={() => setSortOpen(false)}
+                onChange={(e) => setSortBy(e.target.value as FranchiseSortOption)}
+                inputProps={{ "aria-label": "Sort franchises" }}
+                sx={{
+                  height: 36,
+                  fontSize: "0.75rem",
+                  fontWeight: 500,
+                  borderRadius: "0.75rem",
+                  bgcolor: "transparent",
+                  color: "var(--color-foreground)",
+                  "&:hover": {
+                    color: "var(--color-primary)",
+                    bgcolor: "var(--color-surface-elevated)",
+                  },
+                  "&.Mui-focused": {
+                    color: "var(--color-primary)",
+                    bgcolor: "var(--color-surface-elevated)",
+                  },
+                  "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+                  "&:hover .MuiOutlinedInput-notchedOutline": { border: "none" },
+                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": { border: "none" },
+                  "& .MuiSelect-select": {
+                    py: "6px",
+                    pl: 1.5,
+                    pr: "28px !important",
+                    display: "flex",
+                    alignItems: "center",
+                  },
+                  "& .MuiSvgIcon-root": {
+                    color: "var(--color-primary)",
+                    fontSize: "1.1rem",
+                    right: "6px",
+                  },
+                }}
+              >
+                <MenuItem value="recent">Recently Added</MenuItem>
+                <MenuItem value="updated">Recently Updated</MenuItem>
+                <MenuItem value="name_asc">Name (A–Z)</MenuItem>
+                <MenuItem value="name_desc">Name (Z–A)</MenuItem>
+                <MenuItem value="progress_desc">Completion (Highest)</MenuItem>
+                <MenuItem value="titles_desc">Titles (Most)</MenuItem>
+                <MenuItem value="runtime_desc">Runtime (Longest)</MenuItem>
+              </Select>
+            </FormControl>
+          </div>
+        </VaultTooltip>
       </div>
 
       {/* Franchises Grid */}
@@ -383,12 +389,14 @@ export function FranchisesIndexView({ initialFranchises }: FranchisesIndexViewPr
                   {f.sampleCovers && f.sampleCovers.length > 0 ? (
                     <div className="mt-4 flex items-center gap-1.5 overflow-hidden py-1">
                       {f.sampleCovers.slice(0, 4).map((cover, idx) => (
-                        <img
+                        <Image
                           key={idx}
                           src={cover}
                           alt=""
+                          width={44}
+                          height={64}
+                          unoptimized
                           className="border-border/60 bg-surface-elevated h-16 w-11 shrink-0 rounded-md border object-cover shadow-2xs transition-transform group-hover:scale-102"
-                          loading="lazy"
                         />
                       ))}
                       {f.totalCount > 4 && (

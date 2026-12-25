@@ -6,11 +6,11 @@
  */
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import SearchIcon from "@mui/icons-material/Search"
-import CloseIcon from "@mui/icons-material/Close"
 import { toast } from "sonner"
 import {
   searchExternalMedia,
@@ -33,6 +33,15 @@ export function TmdbMatchFixer({ item }: { item: MediaItem }) {
   const [loading, setLoading] = useState(false)
   const [keepCurrent, setKeepCurrent] = useState(false)
   const [results, setResults] = useState<SearchResult[]>([])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [open])
 
   if (item.type !== "movie" && item.type !== "series") return null
 
@@ -109,30 +118,24 @@ export function TmdbMatchFixer({ item }: { item: MediaItem }) {
           setOpen(true)
           if (results.length === 0) void handleSearch()
         }}
-        className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 hover:border-primary/50 mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-semibold shadow-xs transition-colors"
+        className="bg-surface hover:bg-surface-elevated border-border hover:border-primary/40 text-foreground hover:text-primary flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-2xs transition-all active:scale-95"
       >
-        <SearchIcon fontSize="small" className="opacity-80" />
-        Fix TMDB Match
+        <SearchIcon sx={{ fontSize: 15 }} className="text-primary shrink-0" />
+        <span>Match</span>
       </button>
 
-      {open && (
-        <div
-          onClick={(e) => e.target === e.currentTarget && setOpen(false)}
-          className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-        >
-          <div className="bg-surface border-border flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border shadow-2xl">
-            <div className="border-border flex items-center justify-between border-b px-5 py-4">
-              <h3 className="text-foreground text-sm font-semibold">
-                Fix TMDB Match — {item.title}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="text-muted hover:text-foreground cursor-pointer rounded-lg p-1"
-              >
-                <CloseIcon fontSize="small" />
-              </button>
-            </div>
+      {open &&
+        createPortal(
+          <div
+            onClick={(e) => e.target === e.currentTarget && setOpen(false)}
+            className="animate-fade-in fixed inset-0 z-150 flex items-center justify-center bg-black/60 p-4 text-left backdrop-blur-xs"
+          >
+            <div className="bg-surface border-border flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border shadow-2xl">
+              <div className="border-border border-b px-5 py-4">
+                <h3 className="text-foreground text-sm font-semibold">
+                  Fix TMDB Match — {item.title}
+                </h3>
+              </div>
 
             <div className="flex flex-wrap gap-2 p-4 pb-2">
               <select
@@ -200,8 +203,19 @@ export function TmdbMatchFixer({ item }: { item: MediaItem }) {
                 <p className="text-muted py-6 text-center text-xs">No TMDB results found.</p>
               )}
             </div>
+
+            <div className="border-border flex justify-end border-t px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="text-muted hover:text-foreground hover:bg-surface-elevated cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   )

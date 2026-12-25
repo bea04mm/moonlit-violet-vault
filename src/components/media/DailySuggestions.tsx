@@ -7,6 +7,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import MovieIcon from "@mui/icons-material/Movie"
 import TvIcon from "@mui/icons-material/Tv"
@@ -208,11 +209,13 @@ export function DailySuggestions({
               >
                 <div className="flex items-start gap-3.5">
                   {item.coverUrl ? (
-                    <img
+                    <Image
                       src={item.coverUrl}
                       alt={item.title}
+                      width={64}
+                      height={96}
+                      unoptimized
                       className="border-border/60 bg-surface-elevated h-24 w-16 shrink-0 rounded-lg border object-cover shadow-2xs"
-                      loading="lazy"
                     />
                   ) : (
                     <div className="border-border/60 bg-surface-elevated flex h-24 w-16 shrink-0 items-center justify-center rounded-lg border">

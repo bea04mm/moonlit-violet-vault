@@ -7,7 +7,6 @@
 "use client"
 
 import { useState } from "react"
-import CloseIcon from "@mui/icons-material/Close"
 import SearchIcon from "@mui/icons-material/Search"
 import CheckIcon from "@mui/icons-material/Check"
 import MenuBookIcon from "@mui/icons-material/MenuBook"
@@ -111,25 +110,20 @@ export function DiscoverFranchiseTitlesModal({
   }
 
   return (
-    <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+    >
       <div className="border-border bg-surface flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border p-5 shadow-2xl sm:p-6">
-        <div className="border-border flex items-center justify-between border-b pb-3">
-          <div>
-            <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
-              Find Missing Titles
-            </h2>
-            <p className="text-muted text-xs">
-              Search for books, films, or series in {franchiseName} and choose which ones to keep.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted hover:text-foreground rounded-lg p-1 transition-colors"
-            aria-label="Close modal"
-          >
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </button>
+        <div className="border-border border-b pb-3">
+          <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
+            Find Missing Titles
+          </h2>
+          <p className="text-muted text-xs">
+            Search for books, films, or series in {franchiseName} and choose which ones to keep.
+          </p>
         </div>
 
         <form onSubmit={handleSearch} className="mt-4 space-y-3 text-xs">

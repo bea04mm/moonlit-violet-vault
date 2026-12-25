@@ -7,6 +7,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Image from "next/image"
 import type { FranchiseVaultItem } from "@/lib/actions/franchiseQueries"
 import {
   searchTmdbForLinking,
@@ -17,7 +18,6 @@ import {
 import type { MediaType } from "@/lib/supabase/database.types"
 import { toast } from "sonner"
 import SearchIcon from "@mui/icons-material/Search"
-import CloseIcon from "@mui/icons-material/Close"
 import CheckIcon from "@mui/icons-material/Check"
 import LinkOffIcon from "@mui/icons-material/LinkOff"
 
@@ -130,28 +130,25 @@ export function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLink
   }
 
   return (
-    <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+    >
       <div className="bg-surface border-border flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border shadow-2xl">
         {/* Header */}
-        <div className="border-border flex items-center justify-between border-b p-4 sm:p-5">
-          <div>
-            <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
-              {mediaType === "book" ? "Connect Book Metadata" : "Connect to TMDB"}
-            </h2>
-            <p className="text-muted text-xs">
-              Match{" "}
-              <span className="text-primary font-mono font-semibold">
-                &ldquo;{item.title}&rdquo;
-              </span>{" "}
-              ({item.year}) to the correct {mediaType === "book" ? "book" : "TMDB"} entry.
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-muted hover:text-foreground rounded-lg p-1.5 transition-colors"
-          >
-            <CloseIcon sx={{ fontSize: 20 }} />
-          </button>
+        <div className="border-border border-b p-4 sm:p-5">
+          <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
+            {mediaType === "book" ? "Connect Book Metadata" : "Connect to TMDB"}
+          </h2>
+          <p className="text-muted text-xs">
+            Match{" "}
+            <span className="text-primary font-mono font-semibold">
+              &ldquo;{item.title}&rdquo;
+            </span>{" "}
+            ({item.year}) to the correct {mediaType === "book" ? "book" : "TMDB"} entry.
+          </p>
         </div>
 
         {/* Modal Body */}
@@ -161,9 +158,12 @@ export function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLink
             <div className="bg-primary/10 border-primary/25 flex items-center justify-between rounded-xl border p-3 text-xs">
               <div className="flex items-center gap-3">
                 {item.coverUrl && (
-                  <img
+                  <Image
                     src={item.coverUrl}
                     alt={item.title}
+                    width={32}
+                    height={48}
+                    unoptimized
                     className="border-border h-12 w-8 rounded-sm border object-cover shadow-2xs"
                   />
                 )}
@@ -292,9 +292,12 @@ export function TmdbLinkerModal({ item, universe, onClose, onSuccess }: TmdbLink
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       {res.coverUrl ? (
-                        <img
+                        <Image
                           src={res.coverUrl}
                           alt={res.title}
+                          width={36}
+                          height={52}
+                          unoptimized
                           className="border-border h-13 w-9 shrink-0 rounded-sm border object-cover shadow-2xs"
                         />
                       ) : (

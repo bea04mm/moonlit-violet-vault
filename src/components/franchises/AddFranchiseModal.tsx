@@ -11,7 +11,6 @@ import { useState } from "react"
 import { toast } from "sonner"
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd"
 import SyncIcon from "@mui/icons-material/Sync"
-import CloseIcon from "@mui/icons-material/Close"
 import CheckIcon from "@mui/icons-material/Check"
 import ContentPasteIcon from "@mui/icons-material/ContentPaste"
 import MovieIcon from "@mui/icons-material/Movie"
@@ -214,29 +213,23 @@ export function AddFranchiseModal({
   }
 
   return (
-    <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+    >
       <div className="border-border bg-surface max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border p-5 shadow-2xl sm:p-6">
         {/* Header */}
-        <div className="border-border flex items-center justify-between border-b pb-3">
-          <div className="flex items-center gap-2">
-            <div>
-              <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
-                {isEditing ? "Edit Franchise" : "Add New Franchise"}
-              </h2>
-              <p className="text-muted text-xs">
-                {isEditing
-                  ? "Update the franchise title, badge label, or tagline."
-                  : "Auto-build a viewing checklist or paste custom Markdown."}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted hover:text-foreground rounded-lg p-1 transition-colors"
-          >
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </button>
+        <div className="border-border border-b pb-3">
+          <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
+            {isEditing ? "Edit Franchise" : "Add New Franchise"}
+          </h2>
+          <p className="text-muted text-xs">
+            {isEditing
+              ? "Update the franchise title, badge label, or tagline."
+              : "Auto-build a viewing checklist or paste custom Markdown."}
+          </p>
         </div>
 
         {/* Tab Switcher (Create only) */}
