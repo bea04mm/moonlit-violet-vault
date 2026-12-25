@@ -1,15 +1,18 @@
 /**
- * Styled tooltip wrapper rendered via MUI Portal so tooltips float above scrollable rails.
+ * Styled tooltip wrapper rendered via MUI Portal so tooltips float above scrollable rails and modals.
+ * Suppresses focus/touch activation and hides via `@media (hover: none), (pointer: coarse)` so
+ * tooltips never stick on phones or tablets.
  *
  * @packageDocumentation
  */
 "use client"
 
+import { useState } from "react"
 import Tooltip, { type TooltipProps } from "@mui/material/Tooltip"
 
 /**
- * Moonlit Violet Vault styled tooltip. Passes through an empty title when `enabled` is false
- * so wrapped interactive elements stay mounted without losing focus or emitting disabled-child warnings.
+ * Moonlit Violet Vault styled tooltip. Uses controlled open state so disabling `enabled`
+ * immediately dismisses and resets the tooltip (preventing stuck tooltips around MUI Popovers/Selects).
  */
 export function VaultTooltip({
   label,
@@ -24,16 +27,38 @@ export function VaultTooltip({
   desktopOnly?: boolean
   children: TooltipProps["children"]
 }) {
+  const [isOpen, setIsOpen] = useState(false)
+  if (!enabled && isOpen) setIsOpen(false)
+
   return (
     <Tooltip
       title={enabled ? label : ""}
+      open={enabled && isOpen}
+      onOpen={(e) => {
+        if (!enabled) return
+        if (
+          e.target instanceof Element &&
+          (e.target.closest(".MuiPopover-root, [role='listbox'], [role='menu']") ||
+            !e.target.matches(":hover"))
+        ) {
+          return
+        }
+        setIsOpen(true)
+      }}
+      onClose={() => setIsOpen(false)}
       placement={placement}
       enterDelay={150}
       enterNextDelay={50}
+      disableInteractive
       disableTouchListener
+      disableFocusListener
       slotProps={{
         popper: {
-          sx: desktopOnly ? { display: { xs: "none", lg: "block" }, zIndex: 120 } : { zIndex: 120 },
+          sx: {
+            ...(desktopOnly ? { display: { xs: "none", lg: "block" } } : {}),
+            "@media (hover: none), (pointer: coarse)": { display: "none" },
+            zIndex: 200,
+          },
           modifiers: [{ name: "offset", options: { offset: [0, 6] } }],
         },
         tooltip: {

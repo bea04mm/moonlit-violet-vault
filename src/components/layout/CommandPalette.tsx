@@ -193,23 +193,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       <div className="bg-surface border-border flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-2xl">
         {/* Header */}
         <div className="border-border bg-surface border-b p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-foreground text-base font-semibold tracking-tight sm:text-lg">
-              Search Vault
-            </h2>
-            <div className="flex items-center gap-2">
-              <VaultTooltip label="Close (Esc)" placement="left">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="text-muted hover:text-primary hover:bg-surface-elevated cursor-pointer rounded-md p-1 text-xs transition-colors"
-                  aria-label="Close"
-                >
-                  <CloseIcon sx={{ fontSize: 16 }} />
-                </button>
-              </VaultTooltip>
-            </div>
-          </div>
+          <h2 className="font-display text-foreground mb-3 text-base font-semibold tracking-tight sm:text-lg">
+            Search Vault
+          </h2>
 
           {/* Search Input */}
           <div className="relative">
@@ -292,19 +278,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          {isLoading && (
-            <div className="flex flex-col gap-2 p-3">
-              <div className="text-muted animate-pulse px-1 font-mono text-[11px]">
-                Loading vault...
-              </div>
-              {[1, 2, 3].map((n) => (
+          {isLoading && query.trim() && (
+            <div className="flex flex-col gap-1.5 p-2">
+              {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
-                  className="bg-surface border-border flex items-center gap-3 rounded-lg border p-2.5"
+                  className="bg-surface border-border-subtle flex items-center gap-3 rounded-xl border p-2.5"
                 >
-                  <Skeleton className="h-14 w-10 shrink-0 rounded-md" />
+                  <Skeleton className="h-12 w-8.5 shrink-0 rounded-md" />
                   <div className="flex-1 space-y-2">
-                    <Skeleton className="h-3.5 w-1/3" />
+                    <Skeleton className="h-3.5 w-2/5" />
                     <Skeleton className="h-2.5 w-1/4" />
                   </div>
                 </div>
@@ -366,10 +349,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {/* Footer Toolbar */}
-        <div className="border-border bg-surface-elevated/40 text-muted flex items-center justify-between border-t px-4 py-2 font-mono text-[11px] select-none">
+        {/* Footer Toolbar (desktop keyboard hints only) */}
+        <div className="border-border bg-surface-elevated/40 text-muted hidden items-center justify-between border-t px-4 py-2 font-mono text-[11px] select-none sm:flex">
           <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1 sm:flex">
+            <span className="flex items-center gap-1">
               <kbd className="bg-primary/10 text-primary border-primary/25 rounded border px-1.5 py-0.5 text-[10px]">
                 ↑
               </kbd>

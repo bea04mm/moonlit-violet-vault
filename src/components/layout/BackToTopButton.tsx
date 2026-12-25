@@ -30,7 +30,7 @@ export function BackToTopButton() {
       <button
         type="button"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className={`border-border bg-surface/95 text-muted hover:text-foreground hover:border-primary/40 fixed right-5 bottom-5 z-40 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border shadow-md backdrop-blur-md transition-all active:scale-95 ${
+        className={`border-border bg-surface/95 text-muted hover:text-foreground hover:border-primary/40 fixed right-4 bottom-20 z-40 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border shadow-md backdrop-blur-md transition-all active:scale-95 lg:right-5 lg:bottom-5 ${
           isVisible
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none translate-y-2 opacity-0"

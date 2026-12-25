@@ -17,7 +17,7 @@ export default function VaultLayout({ children }: { children: React.ReactNode })
       <AutoSyncTrigger />
       <PullToRefresh />
       <TopNav />
-      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-16 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
         {children}
       </main>
       <BackToTopButton />
