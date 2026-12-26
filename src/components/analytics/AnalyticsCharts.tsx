@@ -26,6 +26,10 @@ import TvIcon from "@mui/icons-material/Tv"
 import MenuBookIcon from "@mui/icons-material/MenuBook"
 import AccessTimeIcon from "@mui/icons-material/AccessTime"
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
+import StarIcon from "@mui/icons-material/Star"
+import AutoStoriesIcon from "@mui/icons-material/AutoStories"
+import CalendarTodayIcon from "@mui/icons-material/CalendarToday"
+import EmojiEventsIcon from "@mui/icons-material/EmojiEvents"
 import { useTheme } from "@/lib/mui/MuiProvider"
 
 /**
@@ -274,6 +278,155 @@ export function AnalyticsCharts({ data }: Props) {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Pace & Milestones Strip */}
+      <section>
+        <div className="mt-6 mb-3 flex items-baseline gap-2.5">
+          <h2 className="text-heading text-sm font-semibold">Pace &amp; ratings</h2>
+          <span className="font-handwriting text-accent text-lg leading-none select-none">
+            momentum
+          </span>
+        </div>
+        <div className="bg-surface border-border shadow-card divide-border grid grid-cols-2 divide-x divide-y rounded-xl border sm:grid-cols-4 sm:divide-y-0">
+          <StatSegment
+            label="Finished this month"
+            value={String(data.paceSummary.completedThisMonth)}
+            icon={<CalendarTodayIcon fontSize="small" />}
+          />
+          <StatSegment
+            label={`Finished in ${currentYear}`}
+            value={String(data.paceSummary.completedThisYear)}
+            icon={<EmojiEventsIcon fontSize="small" />}
+          />
+          <StatSegment
+            label="Average rating"
+            value={data.paceSummary.avgRating ? `${data.paceSummary.avgRating} ★` : "—"}
+            icon={<StarIcon fontSize="small" />}
+          />
+          <StatSegment
+            label="Reading pace"
+            value={
+              data.paceSummary.readingPacePagesPerHour
+                ? `${data.paceSummary.readingPacePagesPerHour} pg/h`
+                : `${data.paceSummary.readingSessionsCount} logs`
+            }
+            icon={<AutoStoriesIcon fontSize="small" />}
+          />
+        </div>
+      </section>
+
+      {/* Monthly Completions + Top Genres & Top Creators */}
+      <section>
+        <div className="mt-6 mb-3 flex items-baseline gap-2.5">
+          <h2 className="text-heading text-sm font-semibold">Taste &amp; activity</h2>
+          <span className="font-handwriting text-accent text-lg leading-none select-none">
+            patterns
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {/* Monthly Completions (Last 6 Months) */}
+          <div className="bg-surface border-border shadow-card flex flex-col rounded-xl border p-5">
+            <h3 className="text-foreground mb-4 text-xs font-semibold">
+              Monthly completions (last 6m)
+            </h3>
+            <div className="min-h-52 w-full flex-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={data.monthlyCompletions}
+                  margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--color-border-subtle)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="month"
+                    stroke="var(--color-muted)"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    stroke="var(--color-muted)"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    content={<CustomTooltip />}
+                    cursor={{ fill: "rgba(180, 112, 255, 0.08)", radius: 6 }}
+                  />
+                  <Bar
+                    dataKey="completed"
+                    name="Completed"
+                    fill="var(--color-primary)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={36}
+                    isAnimationActive={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Top Genres & Tags */}
+          <div className="bg-surface border-border shadow-card flex flex-col rounded-xl border p-5">
+            <h3 className="text-foreground mb-4 text-xs font-semibold">Top collections &amp; genres</h3>
+            {data.topGenres.length > 0 ? (
+              <div className="flex flex-1 flex-col justify-between gap-2.5">
+                {data.topGenres.map((g) => {
+                  const maxCount = data.topGenres[0]?.count || 1
+                  const pct = Math.max(8, Math.round((g.count / maxCount) * 100))
+                  return (
+                    <div key={g.name} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-foreground truncate font-medium">{g.name}</span>
+                        <span className="text-muted font-mono text-[11px]">{g.count}</span>
+                      </div>
+                      <div className="bg-surface-elevated h-1.5 w-full overflow-hidden rounded-full">
+                        <div
+                          className="bg-primary h-full rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="text-muted text-xs">No genres or tags recorded yet.</p>
+            )}
+          </div>
+
+          {/* Top Creators */}
+          <div className="bg-surface border-border shadow-card flex flex-col rounded-xl border p-5">
+            <h3 className="text-foreground mb-4 text-xs font-semibold">Most collected creators</h3>
+            {data.topCreators.length > 0 ? (
+              <div className="divide-border-subtle flex flex-1 flex-col justify-between divide-y">
+                {data.topCreators.map((c) => (
+                  <div
+                    key={`${c.role}-${c.name}`}
+                    className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex min-w-0 items-baseline gap-1.5">
+                      <p className="text-foreground truncate text-xs font-medium">{c.name}</p>
+                      <span className="text-muted shrink-0 text-[10px]">{c.role}</span>
+                    </div>
+                    <span className="bg-primary/12 text-primary border-primary/25 shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold">
+                      {c.count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted text-xs">No authors or directors recorded yet.</p>
+            )}
           </div>
         </div>
       </section>

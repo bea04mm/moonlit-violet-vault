@@ -316,6 +316,47 @@ export function AnalyticsSkeleton() {
             ))}
           </div>
         </section>
+
+        {/* Pace & Ratings */}
+        <section>
+          <Skeleton className="mt-6 mb-3 h-5 w-32" />
+          <div className="border-border bg-surface divide-border grid grid-cols-2 divide-x divide-y rounded-xl border sm:grid-cols-4 sm:divide-y-0">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="flex flex-col justify-between p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-5 w-5 rounded-md" />
+                </div>
+                <Skeleton className="h-8 w-16" />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Taste & Activity */}
+        <section>
+          <Skeleton className="mt-6 mb-3 h-5 w-32" />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="bg-surface border-border space-y-4 rounded-xl border p-5">
+              <Skeleton className="h-4 w-40" />
+              <div className="flex h-48 items-end justify-around gap-2 px-2">
+                {["h-20", "h-32", "h-14", "h-36", "h-24", "h-28"].map((h, j) => (
+                  <Skeleton key={j} className={`${h} w-7 rounded-t-md`} />
+                ))}
+              </div>
+            </div>
+            {[...Array(2)].map((_, i) => (
+              <div key={i} className="bg-surface border-border space-y-3 rounded-xl border p-5">
+                <Skeleton className="h-4 w-36" />
+                <div className="space-y-2.5 pt-1">
+                  {[...Array(5)].map((_, j) => (
+                    <Skeleton key={j} className="h-7 w-full rounded-lg" />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </ViewTransition>
   )
@@ -326,28 +367,30 @@ export function AnalyticsSkeleton() {
  */
 export function BookProgressHubSkeleton() {
   return (
-    <div className="border-border bg-surface/90 space-y-3.5 rounded-2xl border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <Skeleton className="h-7 w-14" />
-          <Skeleton className="h-4 w-20" />
+    <div className="border-border bg-surface shadow-card overflow-hidden rounded-2xl border">
+      <div className="space-y-3.5 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-3.5 w-36" />
+          <Skeleton className="h-3.5 w-24" />
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-3">
+            <Skeleton className="h-9 w-16" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <Skeleton className="h-3.5 w-20" />
+        </div>
+        <Skeleton className="h-2.5 w-full rounded-full" />
+      </div>
+      <div className="border-border-subtle bg-surface-elevated/40 flex flex-wrap items-center justify-between gap-2.5 border-t px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-1.5">
+          <Skeleton className="h-8.5 w-44 rounded-xl" />
+          <Skeleton className="h-8.5 w-14 rounded-xl" />
         </div>
         <div className="flex items-center gap-2">
-          <Skeleton className="h-4 w-14" />
-          <Skeleton className="h-6 w-12 rounded-md" />
+          <Skeleton className="h-8.5 w-20 rounded-xl" />
+          <Skeleton className="h-8.5 w-20 rounded-xl" />
         </div>
-      </div>
-      <Skeleton className="h-2.5 w-full rounded-full" />
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Skeleton className="h-8 w-24 rounded-lg" />
-        <Skeleton className="h-8 w-11 rounded-lg" />
-        <Skeleton className="h-8 w-11 rounded-lg" />
-        <Skeleton className="h-8 w-11 rounded-lg" />
-        <Skeleton className="h-8 w-14 rounded-lg" />
-      </div>
-      <div className="border-border flex items-center justify-between border-t pt-3">
-        <Skeleton className="h-9 w-32 rounded-xl" />
-        <Skeleton className="h-9 w-28 rounded-xl" />
       </div>
     </div>
   )
@@ -379,32 +422,69 @@ export function BookJournalSkeleton() {
 }
 
 /**
- * Loading skeleton matching the Series Episode Guide accordion inside ProgressLogger.
+ * Loading skeleton matching the Series Progress & Up Next hero card.
+ */
+export function SeriesUpNextSkeleton() {
+  return (
+    <div className="border-border bg-surface shadow-card overflow-hidden rounded-2xl border">
+      <div className="space-y-3.5 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-3.5 w-20" />
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-3">
+            <Skeleton className="h-9 w-16" />
+            <Skeleton className="h-4 w-28" />
+          </div>
+          <Skeleton className="h-3.5 w-24" />
+        </div>
+        <Skeleton className="h-2.5 w-full rounded-full" />
+      </div>
+      <div className="border-border-subtle bg-surface-elevated/40 flex items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
+        <div className="flex flex-1 items-center gap-2.5">
+          <Skeleton className="h-7 w-16 rounded-lg" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-4 w-44 max-w-full" />
+            <Skeleton className="h-3 w-20" />
+          </div>
+        </div>
+        <Skeleton className="h-8.5 w-28 shrink-0 rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Loading skeleton matching the Series Episode Guide accordion.
  */
 export function SeriesEpisodeTrackerSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="border-border flex items-center justify-between gap-2 border-b pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-4 w-16" />
         </div>
-        <Skeleton className="h-4 w-12" />
+        <div className="flex items-center gap-1.5">
+          <Skeleton className="h-6.5 w-22 rounded-lg" />
+          <Skeleton className="h-6.5 w-32 rounded-lg" />
+        </div>
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         {[...Array(3)].map((_, i) => (
           <div
             key={i}
-            className="bg-surface-elevated/35 border-border flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3"
+            className="bg-surface/90 border-border flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5"
           >
             <div className="flex-1 space-y-2">
               <div className="flex items-center gap-2">
                 <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-5 w-16 rounded-md" />
+                <Skeleton className="h-5 w-16 rounded-lg" />
               </div>
-              <Skeleton className="h-1 w-full max-w-48 rounded-full" />
+              <Skeleton className="h-1.5 w-full max-w-52 rounded-full" />
             </div>
-            <Skeleton className="h-5 w-12 rounded-md" />
+            <Skeleton className="h-6 w-14 rounded-lg" />
           </div>
         ))}
       </div>
@@ -413,86 +493,138 @@ export function SeriesEpisodeTrackerSkeleton() {
 }
 
 /**
- * Loading skeleton matching MediaDetail across movies, series, books, and recipes.
+ * Loading skeleton matching MediaDetail across movies, series, books, and recipes
+ * (compact side-by-side hero on mobile, sticky sidebar on desktop).
  */
 export function MediaDetailSkeleton({ type = "series" }: { type?: MediaType } = {}) {
   const isBook = type === "book"
-  const isMovie = type === "movie"
   const isSeries = type === "series"
   const isRecipe = type === "recipe"
 
   return (
     <ViewTransition exit="vault-skeleton">
       <div
-        className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-2 pb-24 sm:px-6 md:pb-6 lg:py-4"
+        className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-16 sm:px-6 md:pb-10"
         aria-label="Loading item details"
       >
-        <div className="flex w-full items-center justify-between">
-          <Skeleton className="h-8 w-20 rounded-lg" />
+        {/* Mobile Breathable Header Skeleton */}
+        <div className="space-y-4 md:hidden">
+          <div className="flex w-full items-center justify-between gap-2">
+            <Skeleton className="h-8 w-20 rounded-lg" />
+            <div className="flex items-center gap-2">
+              {isRecipe && <Skeleton className="h-8 w-28 rounded-lg" />}
+              <Skeleton className="h-8 w-24 rounded-lg" />
+            </div>
+          </div>
+          <div className="flex items-start gap-4">
+            <Skeleton className="aspect-2/3 w-24 shrink-0 rounded-xl sm:w-28" />
+            <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+              <Skeleton className="h-6 w-4/5 rounded-lg" />
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-6 w-24 rounded-full" />
+            </div>
+          </div>
           <div className="flex items-center gap-2">
-            {isRecipe && <Skeleton className="h-8 w-28 rounded-lg" />}
-            <Skeleton className="h-8 w-24 rounded-lg" />
+            <Skeleton className="h-9 flex-1 rounded-xl" />
+            {!isRecipe && <Skeleton className="h-9 flex-1 rounded-xl" />}
+            {!isRecipe && <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />}
           </div>
         </div>
 
-        <div className="flex w-full flex-col items-start gap-8 md:flex-row lg:gap-16">
-          <div className="flex w-full shrink-0 flex-col gap-5 md:w-1/3 lg:w-1/4">
+        <div className="flex w-full flex-col items-start gap-6 md:flex-row md:gap-8 lg:gap-10">
+          {/* Desktop Sidebar Skeleton (Poster + Properties Sheet + Action Row) */}
+          <div className="hidden shrink-0 flex-col gap-3.5 md:flex md:w-60 lg:w-64">
             <Skeleton className="aspect-2/3 w-full rounded-xl" />
-            <div className="flex gap-2">
-              <Skeleton className="h-6 w-24 rounded-full" />
-              <Skeleton className="h-6 w-16 rounded-full" />
-            </div>
-            <Skeleton className="h-10 w-full rounded-xl" />
-            {!isRecipe && <Skeleton className="h-9 w-full rounded-xl" />}
-            {isMovie && <Skeleton className="h-9 w-full rounded-xl" />}
-          </div>
-
-          <div className="flex w-full flex-1 flex-col gap-6">
-            <div className="space-y-3">
-              <Skeleton className="h-10 w-3/4 rounded-xl" />
-              <div className="flex flex-wrap gap-3">
-                {!isRecipe && <Skeleton className="h-6 w-14 rounded-md" />}
-                {isMovie && <Skeleton className="h-6 w-16 rounded-md" />}
-                <Skeleton className="h-6 w-40 rounded-md" />
+            <div className="border-border bg-surface shadow-card divide-border-subtle divide-y overflow-hidden rounded-xl border">
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <Skeleton className="h-3.5 w-12" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+              </div>
+              {!isRecipe && (
+                <div className="flex items-center justify-between px-3.5 py-2.5">
+                  <Skeleton className="h-3.5 w-10" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+              )}
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <Skeleton className="h-3.5 w-14" />
+                <Skeleton className="h-3.5 w-28" />
+              </div>
+              {isBook && (
+                <div className="flex items-center justify-between px-3.5 py-2.5">
+                  <Skeleton className="h-3.5 w-10" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1.5 p-3">
+                {[...Array(4)].map((_, i) => (
+                  <Skeleton key={i} className="h-5 w-16 rounded-md" />
+                ))}
               </div>
             </div>
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 flex-1 rounded-xl" />
+              {!isRecipe && <Skeleton className="h-9 flex-1 rounded-xl" />}
+              {!isRecipe && <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />}
+            </div>
+          </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {[...Array(4)].map((_, i) => (
-                <Skeleton key={i} className="h-6 w-20 rounded-md" />
-              ))}
+          <div className="flex w-full min-w-0 flex-1 flex-col gap-6">
+            <div className="hidden space-y-4 md:block">
+              <div className="flex w-full items-center justify-between gap-2">
+                <Skeleton className="h-8 w-20 rounded-lg" />
+                <div className="flex items-center gap-2">
+                  {isRecipe && <Skeleton className="h-8 w-28 rounded-lg" />}
+                  <Skeleton className="h-8 w-24 rounded-lg" />
+                </div>
+              </div>
+              <Skeleton className="h-10 w-3/4 rounded-xl" />
             </div>
 
             {isBook && <BookProgressHubSkeleton />}
 
-            {isSeries && (
-              <div className="border-border bg-surface divide-border grid grid-cols-2 divide-x divide-y rounded-xl border sm:inline-grid sm:auto-cols-fr sm:grid-flow-col sm:divide-y-0">
-                {[...Array(3)].map((_, i) => (
-                  <div
-                    key={i}
-                    className={`flex flex-col items-center gap-1.5 px-5 py-3 ${
-                      i === 2 ? "col-span-2 max-sm:border-l-0 sm:col-span-1" : ""
-                    }`}
-                  >
-                    <Skeleton className="h-3 w-14" />
-                    <Skeleton className="h-6 w-10" />
-                  </div>
-                ))}
-              </div>
-            )}
+            {isSeries && <SeriesUpNextSkeleton />}
 
             <div className="border-border flex gap-6 border-b pb-3">
-              <Skeleton className="h-4 w-24" />
-              {isBook && <Skeleton className="h-4 w-20" />}
-              {!isRecipe && <Skeleton className="h-4 w-28" />}
+              <Skeleton className="h-4 w-20" />
+              {(isBook || isSeries) && <Skeleton className="h-4 w-24" />}
+              <Skeleton className="h-4 w-28" />
             </div>
 
-            <div className="space-y-2.5">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-3.5 w-4/5" />
-            </div>
+            {isRecipe ? (
+              <div className="space-y-4">
+                <div className="border-border bg-surface flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-5 w-16 rounded-md" />
+                    <Skeleton className="h-5 w-16 rounded-md" />
+                  </div>
+                  <Skeleton className="h-7.5 w-24 rounded-lg" />
+                </div>
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                  <div className="border-border bg-surface shadow-card space-y-2.5 rounded-xl border p-4 lg:col-span-5">
+                    <Skeleton className="h-4 w-24" />
+                    {[...Array(5)].map((_, i) => (
+                      <Skeleton key={i} className="h-5 w-full rounded-md" />
+                    ))}
+                  </div>
+                  <div className="border-border bg-surface shadow-card space-y-3 rounded-xl border p-4 lg:col-span-7">
+                    <Skeleton className="h-4 w-28" />
+                    {[...Array(4)].map((_, i) => (
+                      <Skeleton key={i} className="h-10 w-full rounded-xl" />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="border-border bg-surface shadow-card space-y-2.5 rounded-xl border p-5">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-3.5 w-4/5" />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -506,18 +638,24 @@ export function MediaDetailSkeleton({ type = "series" }: { type?: MediaType } = 
 export function RecipeFormSkeleton() {
   return (
     <ViewTransition exit="vault-skeleton">
-      <div className="mx-auto max-w-2xl space-y-6 py-2" aria-label="Loading recipe editor">
-        <div className="border-border mb-6 space-y-2 border-b pb-4">
-          <Skeleton className="h-9 w-48 rounded-xl" />
-          <Skeleton className="h-3.5 w-72" />
+      <div className="mx-auto max-w-2xl space-y-5 py-2" aria-label="Loading recipe editor">
+        <div className="border-border mb-5 space-y-2 border-b pb-3.5 sm:mb-6 sm:pb-4">
+          <Skeleton className="h-8 w-44 rounded-xl sm:h-9" />
+          <Skeleton className="h-3.5 w-72 max-w-full" />
         </div>
         <div className="bg-surface border-border space-y-5 rounded-xl border p-6">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="space-y-2">
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className={i >= 2 ? "h-28 w-full rounded-xl" : "h-10 w-full rounded-xl"} />
-            </div>
-          ))}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-32 w-full rounded-xl" />
           <div className="flex justify-end gap-2 pt-2">
             <Skeleton className="h-9 w-24 rounded-xl" />
             <Skeleton className="h-9 w-32 rounded-xl" />

@@ -17,6 +17,7 @@ import {
   LIST_COLUMNS,
   type MediaFilters,
 } from "@/lib/repositories/mediaRepository"
+import { parseCreators } from "@/lib/utils/formatters"
 import type { MediaItem } from "@/lib/supabase/database.types"
 
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
@@ -177,6 +178,26 @@ export interface AnalyticsData {
     booksHours: number
     booksPages: number
   }
+  paceSummary: {
+    completedThisYear: number
+    completedThisMonth: number
+    avgRating: number | null
+    readingPacePagesPerHour: number | null
+    readingSessionsCount: number
+  }
+  monthlyCompletions: {
+    month: string
+    completed: number
+  }[]
+  topGenres: {
+    name: string
+    count: number
+  }[]
+  topCreators: {
+    name: string
+    role: string
+    count: number
+  }[]
   libraryDistribution: {
     name: string
     value: number
@@ -220,49 +241,46 @@ function calculateSeriesWatchedMinutes(item: MediaItem): number {
  * for rendering in AnalyticsCharts.
  */
 const ANALYTICS_COLUMNS =
-  "type, status, runtime_minutes, season_progress, episodes_seen, pages_read, reading_time_minutes"
+  "type, status, runtime_minutes, season_progress, episodes_seen, pages_read, reading_time_minutes, reading_sessions, date_completed, genres, tags, author, director, user_rating"
 
 export async function getAnalyticsData(): Promise<AnalyticsData> {
   const repo = await getMediaRepository()
   const allItems = await repo.findAll({ columns: ANALYTICS_COLUMNS })
 
-  /**
-   * Declaration for moviesHours.
-   */
   let moviesHours = 0
-  /**
-   * Declaration for seriesHours.
-   */
   let seriesHours = 0
-  /**
-   * Declaration for booksPages.
-   */
   let booksPages = 0
-  /**
-   * Declaration for booksHours.
-   */
   let booksHours = 0
+  let timedPages = 0
+  let timedMinutes = 0
+  let readingSessionsCount = 0
 
-  /**
-   * Declaration for totalMovies.
-   */
   let totalMovies = 0
-  /**
-   * Declaration for totalSeries.
-   */
   let totalSeries = 0
-  /**
-   * Declaration for totalBooks.
-   */
   let totalBooks = 0
-  /**
-   * Declaration for totalRecipes.
-   */
   let totalRecipes = 0
 
-  /**
-   * Declaration for statusMap.
-   */
+  let ratingSum = 0
+  let ratingCount = 0
+  let completedThisYear = 0
+  let completedThisMonth = 0
+
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const currentMonthKey = `${currentYear}-${String(now.getMonth() + 1).padStart(2, "0")}`
+
+  const monthBuckets: { key: string; month: string; completed: number }[] = []
+  for (let offset = 5; offset >= 0; offset--) {
+    const d = new Date(currentYear, now.getMonth() - offset, 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+    const month = d.toLocaleDateString("en-US", { month: "short" })
+    monthBuckets.push({ key, month, completed: 0 })
+  }
+  const monthBucketMap = new Map(monthBuckets.map((b) => [b.key, b]))
+
+  const genreMap = new Map<string, { name: string; count: number }>()
+  const creatorMap = new Map<string, { name: string; role: string; count: number }>()
+
   const statusMap: Record<string, number> = {
     Completed: 0,
     "In Progress": 0,
@@ -271,7 +289,7 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
   }
 
   allItems.forEach((item) => {
-    // 1. Time Invested
+    // 1. Time Invested & Reading Pace
     if (item.type === "movie" && item.status === "watched") {
       moviesHours += (item.runtime_minutes || 120) / 60
     }
@@ -281,6 +299,13 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
     if (item.type === "book") {
       booksPages += item.pages_read || 0
       booksHours += (item.reading_time_minutes || 0) / 60
+      if (item.reading_time_minutes && item.reading_time_minutes > 0 && item.pages_read > 0) {
+        timedPages += item.pages_read
+        timedMinutes += item.reading_time_minutes
+      }
+      if (Array.isArray(item.reading_sessions)) {
+        readingSessionsCount += item.reading_sessions.length
+      }
     }
 
     // 2. Library Distribution
@@ -289,13 +314,64 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
     if (item.type === "book") totalBooks++
     if (item.type === "recipe") totalRecipes++
 
-    // 3. Status Distribution
-    if (["watched", "read", "cooked"].includes(item.status)) statusMap["Completed"]++
+    // 3. Status Distribution & Completion Timeline
+    const isCompleted = ["watched", "read", "cooked"].includes(item.status)
+    if (isCompleted) statusMap["Completed"]++
     else if (["watching", "reading"].includes(item.status)) statusMap["In Progress"]++
     else if (["want_to_watch", "want_to_read", "want_to_cook"].includes(item.status))
       statusMap["Plan to Watch/Read"]++
     else statusMap["Dropped / On Hold"]++
+
+    if (isCompleted && item.date_completed) {
+      const ym = item.date_completed.slice(0, 7)
+      if (ym.startsWith(String(currentYear))) completedThisYear++
+      if (ym === currentMonthKey) completedThisMonth++
+      const bucket = monthBucketMap.get(ym)
+      if (bucket) bucket.completed++
+    }
+
+    // 4. Ratings
+    if (item.user_rating && item.user_rating > 0) {
+      const norm = item.user_rating > 5 ? item.user_rating / 2 : item.user_rating
+      ratingSum += norm
+      ratingCount++
+    }
+
+    // 5. Top Genres & Tags
+    const itemSeenGenres = new Set<string>()
+    for (const raw of [...(item.genres || []), ...(item.tags || [])]) {
+      const clean = raw?.trim()
+      if (!clean) continue
+      const key = clean.toLowerCase()
+      if (itemSeenGenres.has(key)) continue
+      itemSeenGenres.add(key)
+      const prev = genreMap.get(key)
+      if (prev) prev.count++
+      else genreMap.set(key, { name: clean, count: 1 })
+    }
+
+    // 6. Top Creators (Authors, Directors, Show Creators, Recipe Sources)
+    const creatorRaw = item.author || item.director
+    if (creatorRaw) {
+      const role =
+        item.type === "book"
+          ? "Author"
+          : item.type === "movie"
+            ? "Director"
+            : item.type === "series"
+              ? "Creator"
+              : "Source"
+      for (const name of parseCreators(creatorRaw)) {
+        const key = `${role}:${name.toLowerCase()}`
+        const prev = creatorMap.get(key)
+        if (prev) prev.count++
+        else creatorMap.set(key, { name, role, count: 1 })
+      }
+    }
   })
+
+  const topGenres = [...genreMap.values()].sort((a, b) => b.count - a.count).slice(0, 6)
+  const topCreators = [...creatorMap.values()].sort((a, b) => b.count - a.count).slice(0, 6)
 
   return {
     timeInvested: {
@@ -304,11 +380,22 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
       booksHours: Math.round(booksHours),
       booksPages,
     },
+    paceSummary: {
+      completedThisYear,
+      completedThisMonth,
+      avgRating: ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : null,
+      readingPacePagesPerHour:
+        timedMinutes > 0 && timedPages > 0 ? Math.round((timedPages / timedMinutes) * 60) : null,
+      readingSessionsCount,
+    },
+    monthlyCompletions: monthBuckets.map(({ month, completed }) => ({ month, completed })),
+    topGenres,
+    topCreators,
     libraryDistribution: [
       { name: "Movies", value: totalMovies, fill: "var(--type-movie, #c084fc)" },
       { name: "Series", value: totalSeries, fill: "var(--type-series, #a5b4fc)" },
       { name: "Books", value: totalBooks, fill: "var(--type-book, #5eead4)" },
-      { name: "Recipes", value: totalRecipes, fill: "var(--type-recipe, #fde047)" },
+      { name: "Recipes", value: totalRecipes, fill: "var(--type-recipe, #f472b6)" },
     ].filter((d) => d.value > 0),
     statusDistribution: [
       {

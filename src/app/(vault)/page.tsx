@@ -55,11 +55,13 @@ function InProgressSkeleton() {
               className="border-border bg-surface flex items-center gap-3.5 rounded-xl border p-3"
             >
               <Skeleton className="h-20 w-14 shrink-0 rounded-lg" />
-              <div className="flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-2">
                 <Skeleton className="h-4 w-16" />
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-1/2" />
+                <Skeleton className="h-1 w-full rounded-full" />
               </div>
+              <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
             </div>
           ))}
         </div>

@@ -147,9 +147,9 @@
   --badge-book-text: #5eead4;
   --badge-book-border: rgba(94, 234, 212, 0.3);
 
-  --badge-recipe-bg: rgba(253, 224, 71, 0.16);
-  --badge-recipe-text: #fde047;
-  --badge-recipe-border: rgba(253, 224, 71, 0.3);
+  --badge-recipe-bg: rgba(244, 114, 182, 0.16);
+  --badge-recipe-text: #f472b6;
+  --badge-recipe-border: rgba(244, 114, 182, 0.3);
 
   --badge-completed-bg: rgba(110, 231, 183, 0.16);
   --badge-completed-text: #6ee7b7;
@@ -223,9 +223,9 @@
   --badge-book-text: #115e59;
   --badge-book-border: rgba(13, 148, 136, 0.25);
 
-  --badge-recipe-bg: rgba(202, 138, 4, 0.1);
-  --badge-recipe-text: #854d0e;
-  --badge-recipe-border: rgba(202, 138, 4, 0.25);
+  --badge-recipe-bg: rgba(219, 39, 119, 0.1);
+  --badge-recipe-text: #be185d;
+  --badge-recipe-border: rgba(219, 39, 119, 0.25);
 
   --badge-completed-bg: rgba(5, 150, 105, 0.1);
   --badge-completed-text: #065f46;

@@ -44,7 +44,7 @@ export const DEFAULT_BADGE_GRAPH_COLORS: BadgeGraphThemeConfig = {
     movie: "#c084fc", // Soft purple
     series: "#a5b4fc", // Soft indigo
     book: "#5eead4", // Soft teal
-    recipe: "#fde047", // Soft yellow / amber
+    recipe: "#f472b6", // Soft rose pink
     completed: "#6ee7b7", // Soft mint green
     inProgress: "#f9a8d4", // Soft pink
     plan: "#7dd3fc", // Soft sky blue
@@ -55,7 +55,7 @@ export const DEFAULT_BADGE_GRAPH_COLORS: BadgeGraphThemeConfig = {
     movie: "#9333ea", // Paper craft purple
     series: "#4f46e5", // Paper craft indigo
     book: "#0d9488", // Paper craft teal
-    recipe: "#ca8a04", // Paper craft amber
+    recipe: "#db2777", // Paper craft rose berry
     completed: "#059669", // Paper craft emerald
     inProgress: "#db2777", // Paper craft berry
     plan: "#0284c7", // Paper craft sky
