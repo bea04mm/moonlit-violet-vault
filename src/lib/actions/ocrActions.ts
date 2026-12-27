@@ -24,9 +24,9 @@ import type { MediaType, MediaItem } from "@/lib/supabase/database.types"
  */
 const GEMINI_MODELS = [
   "gemini-3.8-flash",
-  "gemini-3-flash-preview",
   "gemini-3.5-flash-lite",
   "gemini-flash-latest",
+  "gemini-2.5-flash",
 ] as const
 
 /**
@@ -243,76 +243,214 @@ function flattenInstructions(raw: any): string[] {
   return []
 }
 
+const RECIPE_JSON_PROMPT = `Extract the recipe in its original language and return ONLY a JSON object with keys:
+{"title": string, "recipe_yield": string, "prep_time_minutes": number, "cook_time_minutes": number, "ingredients": string[], "instructions": string[]}
+Rules:
+- Always provide "recipe_yield" (infer from pan size or quantities if not stated, e.g. "8-10 servings" for a 22cm cake).
+- Always provide "prep_time_minutes" (estimate realistic active prep time in minutes if not explicitly stated).
+- Always provide "cook_time_minutes" (use 0 for no-bake/chilled recipes; otherwise estimate active cook/bake minutes if not stated).
+- If ingredients or steps are spoken or shown on screen, transcribe them clearly and concisely. Return {} if no recipe is present.`
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+}
+
+function readMetaContent(html: string, key: string): string | undefined {
+  const tagRegex = new RegExp(
+    `<meta[^>]+(?:property|name)=["']${key}["'][^>]*>`,
+    "gi"
+  )
+  for (const match of html.matchAll(tagRegex)) {
+    const content = match[0].match(/content=["']([^"']+)["']/i)?.[1]
+    if (content?.trim()) return decodeHtmlEntities(content.trim())
+  }
+  return undefined
+}
+
+function getGeminiApiKey(): string | undefined {
+  return (
+    process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    process.env.GEMINI_API_KEY
+  )
+}
+
+function parseGeminiRecipeJson(
+  rawText: string,
+  defaults: { author?: string; cover_url?: string }
+): ScrapedRecipeData | null {
+  const cleaned = rawText.replace(/```(?:json)?\s*|\s*```/g, "").trim()
+  const firstBrace = cleaned.indexOf("{")
+  const lastBrace = cleaned.lastIndexOf("}")
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null
+  const obj = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1))
+  if (!obj?.title) return null
+  return {
+    title: String(obj.title).trim(),
+    author: defaults.author,
+    cover_url: defaults.cover_url,
+    recipe_yield: obj.recipe_yield ? String(obj.recipe_yield).trim() : undefined,
+    prep_time_minutes:
+      obj.prep_time_minutes !== null && obj.prep_time_minutes !== undefined && Number.isFinite(Number(obj.prep_time_minutes))
+        ? Math.max(0, Math.round(Number(obj.prep_time_minutes)))
+        : undefined,
+    cook_time_minutes:
+      obj.cook_time_minutes !== null && obj.cook_time_minutes !== undefined && Number.isFinite(Number(obj.cook_time_minutes))
+        ? Math.max(0, Math.round(Number(obj.cook_time_minutes)))
+        : undefined,
+    ingredients: Array.isArray(obj.ingredients) ? obj.ingredients.map(String).filter(Boolean) : [],
+    instructions: Array.isArray(obj.instructions)
+      ? obj.instructions.map(String).filter(Boolean)
+      : [],
+  }
+}
+
 /**
- * Extracts structured recipe data from a recipe webpage URL using Schema.org JSON-LD
- * first, falling back to Gemini extraction on cleaned page text when JSON-LD is absent.
+ * Extracts structured recipe data from a recipe webpage or video URL (YouTube, Instagram,
+ * TikTok, blogs) using Schema.org JSON-LD first, then native Gemini video/caption extraction.
+ * Preserves the full source URL in `author`.
  */
 export async function scrapeRecipeFromUrlAction(
   url: string
 ): Promise<{ success: boolean; data?: ScrapedRecipeData; error?: string }> {
   try {
     const parsedUrl = new URL(url.trim())
-    const hostAuthor = parsedUrl.hostname.replace(/^www\./, "")
-    const res = await fetch(parsedUrl.toString(), {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      cache: "no-store",
-    })
-    if (!res.ok) {
-      return { success: false, error: `Could not load recipe URL (HTTP ${res.status}).` }
-    }
-    const html = await res.text()
+    const fullUrl = parsedUrl.toString()
+    const host = parsedUrl.hostname.replace(/^www\./, "").toLowerCase()
+    const isYouTube = /(youtube\.com|youtu\.be)/i.test(host)
+    const isSocialVideo = /(instagram\.com|tiktok\.com|facebook\.com|fb\.watch)/i.test(host)
+    const apiKey = getGeminiApiKey()
 
-    // 1. Fast & exact Schema.org application/ld+json Recipe parser
-    const ldMatches = html.matchAll(
-      /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
-    )
-    for (const match of ldMatches) {
+    // 1. YouTube videos: fetch thumbnail via oEmbed and let Gemini watch/listen to the video directly
+    if (isYouTube && apiKey) {
+      let thumbUrl: string | undefined
+      let ytTitle: string | undefined
       try {
-        const parsed = JSON.parse(match[1].trim())
-        const recipe = findRecipeJsonLd(parsed)
-        if (recipe && recipe.name) {
-          const rawImg = Array.isArray(recipe.image) ? recipe.image[0] : recipe.image
-          const coverUrl =
-            typeof rawImg === "string" ? rawImg : typeof rawImg?.url === "string" ? rawImg.url : undefined
-          const rawAuthor = Array.isArray(recipe.author) ? recipe.author[0] : recipe.author
-          const author =
-            (typeof rawAuthor === "string" ? rawAuthor : rawAuthor?.name) || hostAuthor
-          const rawYield = Array.isArray(recipe.recipeYield)
-            ? recipe.recipeYield[0]
-            : recipe.recipeYield
-
-          return {
-            success: true,
-            data: {
-              title: String(recipe.name).trim(),
-              author: String(author).trim(),
-              cover_url: coverUrl,
-              recipe_yield: rawYield ? String(rawYield).trim() : undefined,
-              prep_time_minutes: parseIsoDurationMinutes(recipe.prepTime),
-              cook_time_minutes:
-                parseIsoDurationMinutes(recipe.cookTime) ??
-                parseIsoDurationMinutes(recipe.totalTime),
-              ingredients: Array.isArray(recipe.recipeIngredient)
-                ? recipe.recipeIngredient.map((s: any) => String(s).trim()).filter(Boolean)
-                : [],
-              instructions: flattenInstructions(recipe.recipeInstructions),
-            },
-          }
+        const oembed = await fetch(
+          `https://www.youtube.com/oembed?url=${encodeURIComponent(fullUrl)}&format=json`,
+          { cache: "no-store" }
+        )
+        if (oembed.ok) {
+          const meta = await oembed.json()
+          thumbUrl = meta.thumbnail_url
+          ytTitle = meta.title
         }
       } catch {
-        // continue scanning other JSON-LD blocks
+        // continue without oEmbed metadata
+      }
+
+      const genAI = new GoogleGenerativeAI(apiKey)
+      for (const modelName of GEMINI_MODELS) {
+        try {
+          const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json" },
+        })
+          const out = await model.generateContent([
+            { fileData: { fileUri: fullUrl, mimeType: "video/mp4" } },
+            `${RECIPE_JSON_PROMPT}${ytTitle ? `\nVideo title hint: ${ytTitle}` : ""}`,
+          ])
+          const parsed = parseGeminiRecipeJson(out.response.text(), {
+            author: fullUrl,
+            cover_url: thumbUrl,
+          })
+          if (parsed) return { success: true, data: parsed }
+        } catch {
+          // try next Gemini model
+        }
       }
     }
 
-    // 2. Gemini fallback on stripped HTML text
-    const apiKey =
-      process.env.GOOGLE_API_KEY ||
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-      process.env.GEMINI_API_KEY
+    // 2. Fetch page HTML (and TikTok oEmbed when applicable)
+    let html = ""
+    let oembedCaption = ""
+    let oembedThumb: string | undefined
+
+    if (host.includes("tiktok.com")) {
+      try {
+        const oembed = await fetch(
+          `https://www.tiktok.com/oembed?url=${encodeURIComponent(fullUrl)}`,
+          { cache: "no-store" }
+        )
+        if (oembed.ok) {
+          const meta = await oembed.json()
+          oembedCaption = meta.title || ""
+          oembedThumb = meta.thumbnail_url
+        }
+      } catch {
+        // continue to HTML fetch
+      }
+    }
+
+    try {
+      const res = await fetch(fullUrl, {
+        redirect: "follow",
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        cache: "no-store",
+      })
+      if (res.ok) html = await res.text()
+    } catch {
+      // fall through if social platform blocked HTML fetch
+    }
+
+    // 3. Fast & exact Schema.org application/ld+json Recipe parser
+    if (html) {
+      const ldMatches = html.matchAll(
+        /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+      )
+      for (const match of ldMatches) {
+        try {
+          const parsed = JSON.parse(match[1].trim())
+          const recipe = findRecipeJsonLd(parsed)
+          if (recipe && recipe.name) {
+            const rawImg = Array.isArray(recipe.image) ? recipe.image[0] : recipe.image
+            const coverUrl =
+              typeof rawImg === "string"
+                ? rawImg
+                : typeof rawImg?.url === "string"
+                  ? rawImg.url
+                  : undefined
+            const rawYield = Array.isArray(recipe.recipeYield)
+              ? recipe.recipeYield[0]
+              : recipe.recipeYield
+
+            return {
+              success: true,
+              data: {
+                title: String(recipe.name).trim(),
+                author: fullUrl,
+                cover_url: coverUrl,
+                recipe_yield: rawYield ? String(rawYield).trim() : undefined,
+                prep_time_minutes: parseIsoDurationMinutes(recipe.prepTime),
+                cook_time_minutes:
+                  parseIsoDurationMinutes(recipe.cookTime) ??
+                  parseIsoDurationMinutes(recipe.totalTime),
+                ingredients: Array.isArray(recipe.recipeIngredient)
+                  ? recipe.recipeIngredient.map((s: any) => String(s).trim()).filter(Boolean)
+                  : [],
+                instructions: flattenInstructions(recipe.recipeInstructions),
+              },
+            }
+          }
+        } catch {
+          // continue scanning other JSON-LD blocks
+        }
+      }
+    }
+
+    // 4. Gemini fallback on meta tags (Instagram/TikTok captions) + stripped page text
     if (!apiKey) {
       return {
         success: false,
@@ -320,53 +458,176 @@ export async function scrapeRecipeFromUrlAction(
       }
     }
 
-    const ogImage = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1]
+    const ogImage = oembedThumb || readMetaContent(html, "og:image")
+    const ogTitle = readMetaContent(html, "og:title") || ""
+    const ogDesc =
+      readMetaContent(html, "og:description") || readMetaContent(html, "description") || ""
     const cleanText = html
       .replace(/<script[\s\S]*?<\/script>/gi, " ")
       .replace(/<style[\s\S]*?<\/style>/gi, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 18000)
+      .slice(0, 16000)
+
+    const combinedText = [oembedCaption, ogTitle, ogDesc, cleanText].filter(Boolean).join("\n\n")
+    if (combinedText.length < 25) {
+      return {
+        success: false,
+        error: isSocialVideo
+          ? "This platform blocked automatic link reading — use 'Caption' or 'Photo / Video' beside the URL bar to extract the recipe."
+          : "Could not read recipe text from that URL.",
+      }
+    }
 
     const genAI = new GoogleGenerativeAI(apiKey)
-    const prompt = `Extract the recipe from this webpage text (${hostAuthor}) and return ONLY a JSON object with keys:
-{"title": string, "author": string, "recipe_yield": string, "prep_time_minutes": number | null, "cook_time_minutes": number | null, "ingredients": string[], "instructions": string[]}
-
-Webpage text:
-${cleanText}`
+    const prompt = `${RECIPE_JSON_PROMPT}\n\nSource (${host}):\n${combinedText}`
 
     for (const modelName of GEMINI_MODELS) {
       try {
-        const model = genAI.getGenerativeModel({ model: modelName })
-        const out = await model.generateContent(prompt)
-        const jsonText = out.response
-          .text()
-          .replace(/```(?:json)?\s*|\s*```/g, "")
-          .trim()
-        const obj = JSON.parse(jsonText)
-        if (obj?.title) {
-          return {
-            success: true,
-            data: {
-              title: String(obj.title).trim(),
-              author: String(obj.author || hostAuthor).trim(),
-              cover_url: ogImage,
-              recipe_yield: obj.recipe_yield ? String(obj.recipe_yield).trim() : undefined,
-              prep_time_minutes: obj.prep_time_minutes ? Number(obj.prep_time_minutes) : undefined,
-              cook_time_minutes: obj.cook_time_minutes ? Number(obj.cook_time_minutes) : undefined,
-              ingredients: Array.isArray(obj.ingredients) ? obj.ingredients.map(String) : [],
-              instructions: Array.isArray(obj.instructions) ? obj.instructions.map(String) : [],
-            },
-          }
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json" },
+        })
+        const out = await model.generateContent(prompt, { timeout: 45000 })
+        const parsed = parseGeminiRecipeJson(out.response.text(), {
+          author: fullUrl,
+          cover_url: ogImage,
+        })
+        if (parsed && (parsed.ingredients.length > 0 || parsed.instructions.length > 0)) {
+          return { success: true, data: parsed }
         }
       } catch {
         // try next fallback model
       }
     }
 
-    return { success: false, error: "Could not extract a recipe from that URL." }
+    return {
+      success: false,
+      error: isSocialVideo
+        ? "Couldn't find recipe text in the post caption — save the Reel/video and click 'Upload Video' to extract it directly."
+        : "Could not extract a recipe from that URL.",
+    }
   } catch (err: any) {
     return { success: false, error: err?.message || "Invalid or unreachable recipe URL." }
+  }
+}
+
+/**
+ * Extracts a structured recipe directly from an uploaded photo/screenshot (e.g. an Instagram
+ * or Facebook caption screenshot) or cooking video clip (up to 18 MB) using Gemini multimodal.
+ */
+export async function extractRecipeFromVideoAction(
+  formData: FormData
+): Promise<{ success: boolean; data?: ScrapedRecipeData; error?: string }> {
+  try {
+    const file = formData.get("video")
+    if (!(file instanceof File) || file.size === 0) {
+      return { success: false, error: "Please select a photo or video file." }
+    }
+    if (file.size > 18 * 1024 * 1024) {
+      return { success: false, error: "File must be 18 MB or smaller." }
+    }
+
+    const apiKey = getGeminiApiKey()
+    if (!apiKey) {
+      return { success: false, error: "Missing GOOGLE_API_KEY in environment variables." }
+    }
+
+    const sourceUrl = (formData.get("sourceUrl") as string | null)?.trim() || undefined
+    const buffer = Buffer.from(await file.arrayBuffer())
+    const base64Media = buffer.toString("base64")
+    const mimeType = file.type || "video/mp4"
+    const isImage = mimeType.startsWith("image/")
+
+    const genAI = new GoogleGenerativeAI(apiKey)
+    let lastError: unknown = null
+
+    for (const modelName of GEMINI_MODELS) {
+      try {
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json" },
+        })
+        const out = await model.generateContent(
+          [
+            { inlineData: { data: base64Media, mimeType } },
+            isImage
+              ? `Read this recipe screenshot or photo carefully.\n${RECIPE_JSON_PROMPT}`
+              : `Watch this cooking video and listen to any narration or on-screen text.\n${RECIPE_JSON_PROMPT}`,
+          ],
+          { timeout: isImage ? 25000 : 60000 }
+        )
+        const parsed = parseGeminiRecipeJson(out.response.text(), { author: sourceUrl })
+        if (parsed) return { success: true, data: parsed }
+      } catch (err) {
+        lastError = err
+        console.warn(`[RecipeMedia] Model ${modelName} failed, trying fallback:`, err)
+      }
+    }
+
+    return {
+      success: false,
+      error:
+        lastError instanceof Error
+          ? lastError.message
+          : "Could not extract a recipe from this file.",
+    }
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Failed to process file." }
+  }
+}
+
+/**
+ * Extracts a structured recipe from raw pasted caption or recipe text (e.g. copied from
+ * an Instagram or Facebook Reel description) using Gemini.
+ */
+export async function extractRecipeFromTextAction(
+  rawText: string,
+  sourceUrl?: string
+): Promise<{ success: boolean; data?: ScrapedRecipeData; error?: string }> {
+  try {
+    const trimmed = rawText.trim()
+    if (trimmed.length < 15) {
+      return { success: false, error: "Please paste a bit more recipe text." }
+    }
+
+    const apiKey = getGeminiApiKey()
+    if (!apiKey) {
+      return { success: false, error: "Missing GOOGLE_API_KEY in environment variables." }
+    }
+
+    const genAI = new GoogleGenerativeAI(apiKey)
+    let lastError: unknown = null
+
+    for (const modelName of GEMINI_MODELS) {
+      try {
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json" },
+        })
+        const out = await model.generateContent(
+          `${RECIPE_JSON_PROMPT}\n\nCaption / Recipe Text:\n${trimmed.slice(0, 16000)}`,
+          { timeout: 45000 }
+        )
+        const parsed = parseGeminiRecipeJson(out.response.text(), {
+          author: sourceUrl?.trim() || undefined,
+        })
+        if (parsed) return { success: true, data: parsed }
+      } catch (err) {
+        lastError = err
+        console.warn(`[RecipeText] Model ${modelName} failed, trying fallback:`, err)
+      }
+    }
+
+    return {
+      success: false,
+      error:
+        lastError instanceof Error
+          ? lastError.message
+          : "Could not parse a recipe from that text.",
+    }
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Failed to parse recipe text." }
   }
 }

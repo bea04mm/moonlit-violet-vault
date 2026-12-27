@@ -13,9 +13,10 @@ import { searchExternalMedia, addMediaToVault } from "@/lib/actions/mediaActions
 import type { MediaType } from "@/lib/supabase/database.types"
 
 const GEMINI_MODELS = [
+  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
   "gemini-flash-latest",
-  "gemini-3-flash-preview",
+  "gemini-2.5-flash",
 ] as const
 
 /**
