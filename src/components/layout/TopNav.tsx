@@ -1,8 +1,8 @@
 /**
  * Sticky editorial top navigation shell for all authenticated vault pages.
- * Houses primary media routes, utility links, theme toggle, a floating glass mobile bottom dock
- * (with a compact `More` popover for Franchises, Analytics, and Import), and lazy-loaded
- * triggers for CommandPalette (Ctrl+K), RandomPicker, and AddMediaModal.
+ * Houses primary media routes, utility links, theme toggle, a slim floating glass
+ * mobile bottom dock with all 8 routes and a Framer Motion spring active pill,
+ * and lazy-loaded triggers for CommandPalette (Ctrl+K), RandomPicker, and AddMediaModal.
  *
  * @packageDocumentation
  */
@@ -12,6 +12,7 @@ import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { motion } from "framer-motion"
 import { SignOutButton } from "@/components/auth/SignOutButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { VaultTooltip } from "@/components/ui/VaultTooltip"
@@ -26,7 +27,6 @@ import TvIcon from "@mui/icons-material/Tv"
 import MenuBookIcon from "@mui/icons-material/MenuBook"
 import RestaurantMenuIcon from "@mui/icons-material/RestaurantMenu"
 import CollectionsBookmarkIcon from "@mui/icons-material/CollectionsBookmark"
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz"
 import BarChartIcon from "@mui/icons-material/BarChart"
 import FileUploadIcon from "@mui/icons-material/FileUpload"
 
@@ -77,12 +77,9 @@ const FLOATING_DOCK_TABS = [
   { href: "/series", label: "Series", Icon: TvIcon, exact: false },
   { href: "/books", label: "Books", Icon: MenuBookIcon, exact: false },
   { href: "/recipes", label: "Recipes", Icon: RestaurantMenuIcon, exact: false },
-] as const
-
-const FLOATING_DOCK_MORE = [
-  { href: "/franchises", label: "Franchises", Icon: CollectionsBookmarkIcon },
-  { href: "/analytics", label: "Analytics", Icon: BarChartIcon },
-  { href: "/import", label: "Import", Icon: FileUploadIcon },
+  { href: "/franchises", label: "Franchises", Icon: CollectionsBookmarkIcon, exact: false },
+  { href: "/analytics", label: "Analytics", Icon: BarChartIcon, exact: false },
+  { href: "/import", label: "Import", Icon: FileUploadIcon, exact: false },
 ] as const
 
 /**
@@ -96,8 +93,6 @@ export function TopNav() {
     type?: MediaType
   } | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const [moreOpenAtPath, setMoreOpenAtPath] = useState<string | null>(null)
-  const moreOpen = moreOpenAtPath === pathname
 
   useEffect(() => {
     const handleOpenAdd = (e: Event) => {
@@ -238,74 +233,48 @@ export function TopNav() {
       </header>
 
       {/* Mobile Floating Glass Bottom Dock */}
-      <div className="fixed bottom-3.5 left-1/2 z-40 flex -translate-x-1/2 flex-col items-end gap-2 lg:hidden">
-        {moreOpen && (
-          <div className="animate-fade-in border-border/80 bg-surface/95 flex items-center gap-1 rounded-full border p-1.5 shadow-xl backdrop-blur-xl">
-            {FLOATING_DOCK_MORE.map(({ href, label, Icon }) => {
-              const active = isRouteActive(href)
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={() => setMoreOpenAtPath(null)}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-xs transition-colors ${
-                    active
-                      ? "bg-primary/15 text-primary font-semibold"
-                      : "text-muted hover:text-foreground hover:bg-surface-elevated font-medium"
-                  }`}
-                >
-                  <Icon sx={{ fontSize: 16 }} />
-                  <span>{label}</span>
-                </Link>
-              )
-            })}
-          </div>
-        )}
-
-        <nav
-          aria-label="Mobile navigation"
-          className="border-border/80 bg-surface/90 flex items-center gap-1 rounded-full border p-1.5 shadow-xl backdrop-blur-xl"
-        >
-          {FLOATING_DOCK_TABS.map(({ href, label, Icon, exact }) => {
-            const active = exact ? pathname === "/" : isRouteActive(href)
-            return (
+      <nav
+        aria-label="Mobile navigation"
+        className="border-border/80 bg-surface/92 fixed bottom-2.5 left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 shadow-xl backdrop-blur-xl will-change-transform lg:hidden"
+      >
+        {FLOATING_DOCK_TABS.map(({ href, label, Icon, exact }) => {
+          const active = exact ? pathname === "/" : isRouteActive(href)
+          return (
+            <span key={href} className="contents">
+              {href === "/franchises" && (
+                <div className="bg-border mx-0.5 h-4 w-px shrink-0" aria-hidden="true" />
+              )}
               <Link
-                key={href}
                 href={href}
-                onClick={() => setMoreOpenAtPath(null)}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-10 items-center justify-center gap-1.5 rounded-full transition-all ${
+                className={`relative flex h-8 shrink-0 items-center justify-center rounded-full transition-colors ${
                   active
-                    ? "bg-primary/15 text-primary px-3 font-semibold"
-                    : "text-muted hover:text-foreground hover:bg-surface-elevated/80 w-9"
+                    ? "text-primary px-2.5 font-semibold"
+                    : "text-muted hover:text-foreground w-8"
                 }`}
               >
-                <Icon sx={{ fontSize: 19 }} />
-                {active && <span className="text-xs leading-none">{label}</span>}
+                {active && (
+                  <motion.span
+                    layoutId="mobile-dock-active-pill"
+                    initial={false}
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="bg-primary/15 pointer-events-none absolute inset-0 -z-10 rounded-full"
+                  />
+                )}
+                <Icon sx={{ fontSize: 17 }} className="shrink-0" />
+                <span
+                  className={`overflow-hidden text-[11px] leading-none whitespace-nowrap transition-[max-width,opacity,margin] duration-200 ease-out ${
+                    active ? "ml-1 max-w-24 opacity-100" : "ml-0 max-w-0 opacity-0"
+                  }`}
+                >
+                  {label}
+                </span>
               </Link>
-            )
-          })}
-
-          <button
-            type="button"
-            onClick={() => setMoreOpenAtPath(moreOpen ? null : pathname)}
-            aria-label="Franchises, Analytics, and Import"
-            aria-expanded={moreOpen}
-            className={`flex h-10 w-9 cursor-pointer items-center justify-center rounded-full transition-all ${
-              moreOpen ||
-              isRouteActive("/franchises") ||
-              isRouteActive("/analytics") ||
-              isRouteActive("/import")
-                ? "bg-primary/15 text-primary"
-                : "text-muted hover:text-foreground hover:bg-surface-elevated/80"
-            }`}
-          >
-            <MoreHorizIcon sx={{ fontSize: 19 }} />
-          </button>
-        </nav>
-      </div>
+            </span>
+          )
+        })}
+      </nav>
 
       {addModalOpen && (
         <AddMediaModal
