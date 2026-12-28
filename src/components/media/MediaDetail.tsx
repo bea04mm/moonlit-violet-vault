@@ -229,11 +229,27 @@ export function MediaDetail({ item }: MediaDetailProps) {
       ? (item.prep_time_minutes || 0) + (item.cook_time_minutes || 0)
       : 0
 
+  const seriesAvgEpMins =
+    item.type === "series"
+      ? (() => {
+          const epMins = item.season_progress
+            ? Object.values(item.season_progress).flatMap((s) =>
+                Object.values(s.episodes || {})
+                  .map((e) => e.runtime_minutes)
+                  .filter((m): m is number => Boolean(m && m > 0))
+              )
+            : []
+          return epMins.length > 0
+            ? Math.round(epMins.reduce((a, b) => a + b, 0) / epMins.length)
+            : item.runtime_minutes || null
+        })()
+      : null
+
   const runtimeLabel =
     item.type === "movie" && item.runtime_minutes
       ? formatDuration(item.runtime_minutes)
-      : item.type === "series" && item.season_count
-        ? `${item.season_count} ${item.season_count === 1 ? "season" : "seasons"}`
+      : item.type === "series" && seriesAvgEpMins
+        ? `${formatDuration(seriesAvgEpMins)}/ep`
         : item.type === "recipe" && (recipeTotalMins > 0 || item.recipe_yield)
           ? [
               recipeTotalMins > 0 ? formatDuration(recipeTotalMins) : null,
@@ -249,6 +265,10 @@ export function MediaDetail({ item }: MediaDetailProps) {
 
   const creatorText = item.author ?? item.director ?? ""
   const linkConfig = CREATOR_LINK_CONFIG[item.type]
+  const recipeSourceUrl =
+    item.type === "recipe" && /^https?:\/\//i.test(creatorText.trim())
+      ? creatorText.trim()
+      : null
   const creators = creatorText ? parseCreators(creatorText) : []
   const targetTab =
     item.type === "book" && currentStatus === "dropped"
@@ -263,8 +283,17 @@ export function MediaDetail({ item }: MediaDetailProps) {
             : "ended"
           : currentStatus
 
-  const creatorNodes =
-    creators.length > 0 ? (
+  const creatorNodes = recipeSourceUrl ? (
+    <a
+      href={recipeSourceUrl}
+      target="_blank"
+      rel="noreferrer"
+      className="text-primary hover:text-accent decoration-primary/35 min-w-0 text-right font-medium underline underline-offset-4 transition-colors [overflow-wrap:anywhere]"
+    >
+      <span>{creators[0] || "Recipe Link"}</span>
+      <OpenInNewIcon sx={{ fontSize: 12 }} className="ml-1 inline-block align-[-1px]" />
+    </a>
+  ) : creators.length > 0 ? (
       <span className="text-right">
         {creators.map((creator, index) => (
           <span key={creator}>

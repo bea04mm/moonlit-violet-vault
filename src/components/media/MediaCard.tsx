@@ -20,6 +20,7 @@ import {
   getOptimizedCoverUrl,
   getUpcomingEpisodeDate,
   hasAiredUnwatchedEpisode,
+  parseCreators,
 } from "@/lib/utils/formatters"
 import { memo, useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
@@ -90,7 +91,11 @@ export const MediaCard = memo(function MediaCard({
   const nextEp = getNextEpisodeInfo(optimisticItem)
   const { currentS, currentE, seasonLeft, currentEpTitle } = nextEp
   const canQuickTick = isWatchingSeries && (Boolean(currentS) || !optimisticItem.season_progress)
-  const creator = optimisticItem.author ?? optimisticItem.director
+  const rawCreator = optimisticItem.author ?? optimisticItem.director
+  const creator =
+    rawCreator && /^https?:\/\//i.test(rawCreator.trim())
+      ? parseCreators(rawCreator)[0]
+      : rawCreator
   const metaSummary = getMetaSummary(optimisticItem)
   const countdownLabel =
     optimisticItem.type === "series"

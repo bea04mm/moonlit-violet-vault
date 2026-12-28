@@ -6,9 +6,8 @@
  *
  * Grouped into clean surface cards:
  *  - Status pills & interactive 5-star rating (auto-save on tap)
- *  - Dates with quick "Today" shortcuts & collections/tags chips (auto-save)
- *  - Series episode tracker / movie runtime (when applicable)
  *  - Personal Review card with keyboard save (`Ctrl/Cmd + Enter`) and discard
+ *  - Dates with quick "Today" shortcuts & collections/tags chips (auto-save)
  */
 "use client"
 
@@ -25,7 +24,6 @@ import RateReviewIcon from "@mui/icons-material/RateReview"
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday"
 import FlagIcon from "@mui/icons-material/Flag"
 import LocalOfferIcon from "@mui/icons-material/LocalOffer"
-import AccessTimeIcon from "@mui/icons-material/AccessTime"
 import { DatePicker } from "@mui/x-date-pickers/DatePicker"
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
@@ -128,7 +126,6 @@ export function ProgressLogger({
     return merged
   })
   const [tagInput, setTagInput] = useState("")
-  const [runtimeMinutes, setRuntimeMinutes] = useState<number>(item.runtime_minutes || 0)
 
   const [startDate, setStartDate] = useState<string>(
     item.start_date ? item.start_date.substring(0, 10) : ""
@@ -323,6 +320,66 @@ export function ProgressLogger({
             )}
           </div>
         </div>
+
+        {/* Personal Review */}
+        <div className="border-border space-y-3 border-t pt-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <span className={SECTION_HEADING_CLASS}>
+                <RateReviewIcon sx={{ fontSize: 16 }} className="text-primary shrink-0" />
+                Personal Review
+              </span>
+              <span className="font-handwriting text-accent text-base leading-none select-none">
+                thoughts
+              </span>
+            </div>
+            {hasUnsavedNotes ? (
+              <span className="text-primary text-[11px] font-medium">Unsaved changes</span>
+            ) : savedReview ? (
+              <span className="text-muted text-[11px]">Saved</span>
+            ) : null}
+          </div>
+
+          <textarea
+            rows={5}
+            value={review}
+            onChange={(e) => setReview(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && hasUnsavedNotes && !isSavingNotes) {
+                e.preventDefault()
+                handleSaveNotes()
+              }
+            }}
+            placeholder="Memorable moments, themes, favorite quotes, quick thoughts..."
+            className="bg-surface-elevated border-border hover:border-primary/50 focus:border-primary focus:ring-primary/35 text-foreground placeholder:text-muted w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed transition-all focus:ring-2 focus:outline-none"
+          />
+
+          {hasUnsavedNotes && (
+            <div className="animate-fade-in flex items-center justify-between gap-2 pt-1">
+              <span className="text-muted hidden text-[11px] sm:inline">
+                Press <kbd className="bg-surface-elevated border-border rounded border px-1 py-0.5 font-mono text-[10px]">Ctrl+Enter</kbd> to save
+              </span>
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReview(savedReview)}
+                  disabled={isSavingNotes}
+                  className="text-muted hover:text-foreground cursor-pointer rounded-xl px-3 py-2 text-xs font-medium transition-colors"
+                >
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveNotes}
+                  disabled={isSavingNotes}
+                  className="bg-primary hover:bg-primary-hover text-primary-fg shadow-primary/25 cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
+                >
+                  {isSavingNotes ? "Saving..." : "Save Review"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Card 2: Dates & Collections */}
@@ -490,89 +547,6 @@ export function ProgressLogger({
             </div>
           )}
         </div>
-      </div>
-
-      {/* Movie/Series Runtime */}
-      {(item.type === "movie" || item.type === "series") && (
-        <div className="border-border bg-surface/90 rounded-2xl border p-4 shadow-xs">
-          <div className="mb-1.5 flex items-baseline gap-2">
-            <label className={SECTION_HEADING_CLASS}>
-              <AccessTimeIcon sx={{ fontSize: 16 }} className="text-primary shrink-0" />
-              {item.type === "movie" ? "Runtime (minutes)" : "Avg. episode runtime (minutes)"}
-            </label>
-            <span className="font-handwriting text-accent text-base leading-none select-none">
-              duration
-            </span>
-          </div>
-          <input
-            type="number"
-            min="0"
-            value={runtimeMinutes}
-            onChange={(e) => setRuntimeMinutes(Math.max(0, Number(e.target.value)))}
-            onBlur={(e) => commitUpdate({ runtime_minutes: Math.max(0, Number(e.target.value)) })}
-            className="bg-surface-elevated border-border hover:border-primary/50 focus:border-primary focus:ring-primary/35 text-foreground h-[38px] w-full rounded-xl border px-3.5 font-mono text-[13px] transition-all focus:ring-2 focus:outline-none"
-          />
-        </div>
-      )}
-
-      {/* Card 3: Personal Review */}
-      <div className="border-border bg-surface/90 space-y-3 rounded-2xl border p-4 shadow-xs">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <span className={SECTION_HEADING_CLASS}>
-              <RateReviewIcon sx={{ fontSize: 16 }} className="text-primary shrink-0" />
-              Personal Review
-            </span>
-            <span className="font-handwriting text-accent text-base leading-none select-none">
-              thoughts
-            </span>
-          </div>
-          {hasUnsavedNotes ? (
-            <span className="text-primary text-[11px] font-medium">Unsaved changes</span>
-          ) : savedReview ? (
-            <span className="text-muted text-[11px]">Saved</span>
-          ) : null}
-        </div>
-
-        <textarea
-          rows={5}
-          value={review}
-          onChange={(e) => setReview(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && hasUnsavedNotes && !isSavingNotes) {
-              e.preventDefault()
-              handleSaveNotes()
-            }
-          }}
-          placeholder="Memorable moments, themes, favorite quotes, quick thoughts..."
-          className="bg-surface-elevated border-border hover:border-primary/50 focus:border-primary focus:ring-primary/35 text-foreground placeholder:text-muted w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed transition-all focus:ring-2 focus:outline-none"
-        />
-
-        {hasUnsavedNotes && (
-          <div className="animate-fade-in flex items-center justify-between gap-2 pt-1">
-            <span className="text-muted hidden text-[11px] sm:inline">
-              Press <kbd className="bg-surface-elevated border-border rounded border px-1 py-0.5 font-mono text-[10px]">Ctrl+Enter</kbd> to save
-            </span>
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setReview(savedReview)}
-                disabled={isSavingNotes}
-                className="text-muted hover:text-foreground cursor-pointer rounded-xl px-3 py-2 text-xs font-medium transition-colors"
-              >
-                Discard
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveNotes}
-                disabled={isSavingNotes}
-                className="bg-primary hover:bg-primary-hover text-primary-fg shadow-primary/25 cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
-              >
-                {isSavingNotes ? "Saving..." : "Save Review"}
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )
