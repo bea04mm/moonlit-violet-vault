@@ -161,7 +161,7 @@ export async function searchExternalMedia(query: string, type: MediaType): Promi
         title: meal.strMeal,
         coverUrl: meal.strMealThumb,
         genres: [meal.strCategory, meal.strArea].filter((g): g is string => Boolean(g)),
-        author: meal.strSource ? new URL(meal.strSource).hostname.replace("www.", "") : undefined,
+        author: meal.strSource || meal.strYoutube || undefined,
         // Extended attributes for addMediaToVault
         _ingredients: ingredients,
         _instructions: instructions,

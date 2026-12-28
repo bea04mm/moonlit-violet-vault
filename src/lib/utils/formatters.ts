@@ -164,9 +164,17 @@ export function getLastModifiedTime(
  */
 export function parseCreators(value: string | null | undefined): string[] {
   if (!value) return []
+  const trimmed = value.trim()
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      return [new URL(trimmed).hostname.replace(/^www\./, "")]
+    } catch {
+      return [trimmed]
+    }
+  }
   const seen = new Set<string>()
   const result: string[] = []
-  for (const part of value.split(/,\s*(?!(?:Jr|Sr|II|III|IV|V|Ph\.?D)\.?(?:\s*,|\s*$))/i)) {
+  for (const part of trimmed.split(/,\s*(?!(?:Jr|Sr|II|III|IV|V|Ph\.?D)\.?(?:\s*,|\s*$))/i)) {
     const name = part.trim()
     const key = name.toLowerCase()
     if (name && !seen.has(key)) {

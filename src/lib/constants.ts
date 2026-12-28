@@ -20,7 +20,7 @@ export const STATUS_LABELS: Record<MediaStatus, string> = {
   want_to_read: "To Read",
   dropped: "Dropped",
   on_hold: "On Hold",
-  want_to_cook: "Want to Cook",
+  want_to_cook: "To Cook",
   cooked: "Cooked",
 }
 
