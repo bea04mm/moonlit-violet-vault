@@ -7,9 +7,12 @@
  */
 "use client"
 
-import { useState, ViewTransition } from "react"
+import { useState, useRef, ViewTransition } from "react"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
+import AddPhotoAlternateOutlinedIcon from "@mui/icons-material/AddPhotoAlternateOutlined"
 import { updateMediaProgress } from "@/lib/actions/mediaActions"
+import { compressImageToDataUrl } from "@/lib/utils/imageUpload"
 import type { MediaItem } from "@/lib/supabase/database.types"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { toast } from "sonner"
@@ -23,7 +26,22 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
    */
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [coverUrl, setCoverUrl] = useState(item.cover_url || "")
+  const photoInputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    try {
+      const dataUrl = await compressImageToDataUrl(file)
+      setCoverUrl(dataUrl)
+      toast.success("Photo updated!")
+    } catch {
+      toast.error("Could not load that image.")
+    }
+  }
 
   /**
    * Handles the form submission by parsing inputs, updating the recipe, and redirecting.
@@ -119,14 +137,14 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
 
           <div className="space-y-1.5">
             <label htmlFor="author" className="text-foreground text-xs font-semibold">
-              Source / Chef (Optional)
+              Source URL or Chef (Optional)
             </label>
             <input
               id="author"
               name="author"
               type="text"
               defaultValue={item.author || ""}
-              placeholder="e.g., Grandma, NYT Cooking, Ottolenghi"
+              placeholder="https://instagram.com/reel/... or Grandma"
               className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
             />
           </div>
@@ -176,17 +194,56 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
           </div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label htmlFor="cover_url" className="text-foreground text-xs font-semibold">
-            Photo URL (Optional)
+            Photo (Optional)
           </label>
-          <input
-            id="cover_url"
-            name="cover_url"
-            type="url"
-            defaultValue={item.cover_url || ""}
-            className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
-          />
+          <div className="flex gap-2">
+            <input
+              id="cover_url"
+              name="cover_url"
+              type="text"
+              value={coverUrl}
+              onChange={(e) => setCoverUrl(e.target.value)}
+              placeholder="Paste an image URL or upload a photo..."
+              className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
+            />
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:text-primary inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors"
+            >
+              <AddPhotoAlternateOutlinedIcon sx={{ fontSize: 16 }} className="text-primary" />
+              <span>Upload</span>
+            </button>
+          </div>
+          {coverUrl && (
+            <div className="flex items-center gap-3 pt-1">
+              <div className="border-border bg-surface-elevated relative h-16 w-16 overflow-hidden rounded-lg border">
+                <Image
+                  src={coverUrl}
+                  alt="Recipe preview"
+                  fill
+                  unoptimized
+                  className="object-cover"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setCoverUrl("")}
+                className="text-muted hover:text-foreground cursor-pointer text-xs underline underline-offset-4"
+              >
+                Remove photo
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -198,6 +255,7 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
             name="ingredients"
             rows={5}
             defaultValue={((item.ingredients as string[]) || []).join("\n")}
+            placeholder={"500g bread flour\n400ml lukewarm water\n7g instant yeast\n10g salt\nExtra virgin olive oil"}
             className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full resize-none rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
           />
         </div>
@@ -211,6 +269,7 @@ export function EditRecipeClient({ item }: { item: MediaItem }) {
             name="instructions"
             rows={7}
             defaultValue={((item.instructions as string[]) || []).join("\n")}
+            placeholder={"Combine flour, yeast, water, and salt into a wet dough.\nPerform stretch and folds every 30 minutes for 2 hours.\nTransfer to an oiled baking tray and dimple with fingers.\nBake at 220°C for 25 minutes until golden."}
             className="bg-surface border-border hover:border-border-hover text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full resize-none rounded-xl border px-3.5 py-2.5 text-[13px] transition-all focus:ring-2 focus:outline-none"
           />
         </div>

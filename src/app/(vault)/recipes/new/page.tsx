@@ -1,18 +1,27 @@
 /**
- * Manual recipe creation form — client component with fields for
- * title, cover URL, ingredients (one per line), and instructions (one per line).
- * Submits via the createManualRecipe server action and redirects to the new recipe.
+ * Recipe creation & AI import page — supports importing from recipe/video URLs,
+ * pasting social captions, uploading screenshots or cooking videos, uploading a
+ * compressed dish photo, or writing ingredients and instructions manually.
  *
  * @packageDocumentation
  */
 "use client"
 
-import { useState } from "react"
+import { useState, useRef } from "react"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import LinkIcon from "@mui/icons-material/Link"
+import VideoFileOutlinedIcon from "@mui/icons-material/VideoFileOutlined"
+import ContentPasteIcon from "@mui/icons-material/ContentPaste"
+import AddPhotoAlternateOutlinedIcon from "@mui/icons-material/AddPhotoAlternateOutlined"
 import { createManualRecipe } from "@/lib/actions/mediaActions"
-import { scrapeRecipeFromUrlAction } from "@/lib/actions/ocrActions"
+import {
+  scrapeRecipeFromUrlAction,
+  extractRecipeFromVideoAction,
+  extractRecipeFromTextAction,
+} from "@/lib/actions/ocrActions"
+import { compressImageToDataUrl } from "@/lib/utils/imageUpload"
 import { PageHeader } from "@/components/layout/PageHeader"
 
 const INPUT_CLASS =
@@ -26,6 +35,12 @@ export default function NewRecipePage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [importUrl, setImportUrl] = useState("")
   const [isImporting, setIsImporting] = useState(false)
+  const [isExtractingVideo, setIsExtractingVideo] = useState(false)
+  const [showCaptionBox, setShowCaptionBox] = useState(false)
+  const [captionText, setCaptionText] = useState("")
+  const [isParsingCaption, setIsParsingCaption] = useState(false)
+  const videoInputRef = useRef<HTMLInputElement>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState({
     title: "",
@@ -49,20 +64,103 @@ export default function NewRecipePage() {
         const d = res.data
         setDraft({
           title: d.title || "",
-          author: d.author || "",
+          author: d.author || importUrl.trim(),
           cover_url: d.cover_url || "",
           recipe_yield: d.recipe_yield || "",
-          prep_time_minutes: d.prep_time_minutes ? String(d.prep_time_minutes) : "",
-          cook_time_minutes: d.cook_time_minutes ? String(d.cook_time_minutes) : "",
+          prep_time_minutes: d.prep_time_minutes != null ? String(d.prep_time_minutes) : "",
+          cook_time_minutes: d.cook_time_minutes != null ? String(d.cook_time_minutes) : "",
           ingredients: d.ingredients.join("\n"),
           instructions: d.instructions.join("\n"),
         })
         toast.success("Recipe imported! Review details below and save.")
       } else {
+        setDraft((prev) => ({ ...prev, author: prev.author || importUrl.trim() }))
         toast.error(res.error || "Could not extract recipe from URL.")
       }
     } finally {
       setIsImporting(false)
+    }
+  }
+
+  async function handleVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    if (file.size > 18 * 1024 * 1024) {
+      toast.error("Please choose a photo or video 18 MB or smaller.")
+      return
+    }
+    setIsExtractingVideo(true)
+    setError(null)
+    try {
+      const fd = new FormData()
+      fd.append("video", file)
+      if (importUrl.trim()) fd.append("sourceUrl", importUrl.trim())
+      const res = await extractRecipeFromVideoAction(fd)
+      if (res.success && res.data) {
+        const d = res.data
+        setDraft((prev) => ({
+          title: d.title || prev.title,
+          author: d.author || prev.author || importUrl.trim(),
+          cover_url: d.cover_url || prev.cover_url,
+          recipe_yield: d.recipe_yield || prev.recipe_yield,
+          prep_time_minutes:
+            d.prep_time_minutes != null ? String(d.prep_time_minutes) : prev.prep_time_minutes,
+          cook_time_minutes:
+            d.cook_time_minutes != null ? String(d.cook_time_minutes) : prev.cook_time_minutes,
+          ingredients: d.ingredients.length > 0 ? d.ingredients.join("\n") : prev.ingredients,
+          instructions: d.instructions.length > 0 ? d.instructions.join("\n") : prev.instructions,
+        }))
+        toast.success("Recipe extracted! Review details below and save.")
+      } else {
+        toast.error(res.error || "Could not extract recipe from file.")
+      }
+    } finally {
+      setIsExtractingVideo(false)
+    }
+  }
+
+  async function handleParseCaption() {
+    if (!captionText.trim()) return
+    setIsParsingCaption(true)
+    setError(null)
+    try {
+      const res = await extractRecipeFromTextAction(captionText, importUrl.trim() || undefined)
+      if (res.success && res.data) {
+        const d = res.data
+        setDraft((prev) => ({
+          title: d.title || prev.title,
+          author: d.author || prev.author || importUrl.trim(),
+          cover_url: d.cover_url || prev.cover_url,
+          recipe_yield: d.recipe_yield || prev.recipe_yield,
+          prep_time_minutes:
+            d.prep_time_minutes != null ? String(d.prep_time_minutes) : prev.prep_time_minutes,
+          cook_time_minutes:
+            d.cook_time_minutes != null ? String(d.cook_time_minutes) : prev.cook_time_minutes,
+          ingredients: d.ingredients.length > 0 ? d.ingredients.join("\n") : prev.ingredients,
+          instructions: d.instructions.length > 0 ? d.instructions.join("\n") : prev.instructions,
+        }))
+        setCaptionText("")
+        setShowCaptionBox(false)
+        toast.success("Recipe parsed from caption! Review details below and save.")
+      } else {
+        toast.error(res.error || "Could not parse recipe from text.")
+      }
+    } finally {
+      setIsParsingCaption(false)
+    }
+  }
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    try {
+      const dataUrl = await compressImageToDataUrl(file)
+      setDraft((d) => ({ ...d, cover_url: dataUrl }))
+      toast.success("Photo added!")
+    } catch {
+      toast.error("Could not load that image.")
     }
   }
 
@@ -89,32 +187,94 @@ export default function NewRecipePage() {
         description="Import from a recipe link or write one directly into the vault."
       />
 
-      {/* URL Importer Card */}
-      <form
-        onSubmit={handleImportUrl}
-        className="bg-surface border-border flex flex-col gap-2.5 rounded-xl border p-4 shadow-2xs sm:flex-row sm:items-center"
-      >
-        <div className="relative min-w-0 flex-1">
-          <LinkIcon
-            sx={{ fontSize: 16 }}
-            className="text-primary pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-          />
-          <input
-            type="url"
-            value={importUrl}
-            onChange={(e) => setImportUrl(e.target.value)}
-            placeholder="Paste a recipe URL to auto-fill ingredients & steps..."
-            className="bg-surface-elevated border-border text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 h-9.5 w-full rounded-xl border pr-3 pl-9 text-xs transition-all focus:ring-2 focus:outline-none"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={!importUrl.trim() || isImporting}
-          className="border-primary/35 bg-primary/12 text-primary hover:bg-primary/20 h-9.5 shrink-0 cursor-pointer rounded-xl border px-4 text-xs font-semibold transition-colors disabled:opacity-50"
+      {/* URL, Caption & Video Importer Card */}
+      <div className="bg-surface border-border space-y-3 rounded-xl border p-4 shadow-2xs">
+        <form
+          onSubmit={handleImportUrl}
+          className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
         >
-          {isImporting ? "Importing..." : "Import URL"}
-        </button>
-      </form>
+          <div className="relative min-w-0 flex-1">
+            <LinkIcon
+              sx={{ fontSize: 16 }}
+              className="text-primary pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+            />
+            <input
+              type="url"
+              value={importUrl}
+              onChange={(e) => setImportUrl(e.target.value)}
+              placeholder="Paste a recipe, YouTube, Instagram, or Facebook URL..."
+              className="bg-surface-elevated border-border text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 h-9.5 w-full rounded-xl border pr-3 pl-9 text-xs transition-all focus:ring-2 focus:outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:shrink-0 sm:items-center sm:gap-2">
+            <button
+              type="submit"
+              disabled={!importUrl.trim() || isImporting || isExtractingVideo || isParsingCaption}
+              className="border-primary/35 bg-primary/12 text-primary hover:bg-primary/20 h-9.5 cursor-pointer rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50"
+            >
+              {isImporting ? "Importing..." : "Import URL"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCaptionBox((v) => !v)}
+              disabled={isImporting || isExtractingVideo || isParsingCaption}
+              className={`inline-flex h-9.5 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50 ${
+                showCaptionBox
+                  ? "border-primary/40 bg-primary/15 text-primary"
+                  : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:text-primary"
+              }`}
+            >
+              <ContentPasteIcon sx={{ fontSize: 14 }} className="text-primary" />
+              <span>Caption</span>
+            </button>
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="image/*,video/*"
+              onChange={handleVideoUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => videoInputRef.current?.click()}
+              disabled={isImporting || isExtractingVideo || isParsingCaption}
+              className="border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:text-primary inline-flex h-9.5 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50"
+            >
+              <VideoFileOutlinedIcon sx={{ fontSize: 15 }} className="text-primary" />
+              <span>{isExtractingVideo ? "Reading..." : "Photo / Video"}</span>
+            </button>
+          </div>
+        </form>
+
+        {showCaptionBox && (
+          <div className="border-border-subtle animate-fade-in space-y-2.5 border-t pt-3">
+            <textarea
+              rows={4}
+              value={captionText}
+              onChange={(e) => setCaptionText(e.target.value)}
+              placeholder="Paste the copied Instagram, Facebook, or TikTok caption here..."
+              className="bg-surface-elevated border-border text-foreground placeholder:text-muted focus:border-primary focus:ring-primary/35 w-full resize-none rounded-xl border px-3.5 py-2.5 text-xs transition-all focus:ring-2 focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCaptionBox(false)}
+                className="text-muted hover:text-foreground cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleParseCaption}
+                disabled={!captionText.trim() || isParsingCaption}
+                className="bg-primary text-primary-fg cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {isParsingCaption ? "Parsing..." : "Parse Recipe"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <form
         onSubmit={handleSubmit}
@@ -145,7 +305,7 @@ export default function NewRecipePage() {
 
           <div className="space-y-1.5">
             <label htmlFor="author" className="text-foreground text-xs font-semibold">
-              Source / Chef (Optional)
+              Source URL or Chef (Optional)
             </label>
             <input
               id="author"
@@ -153,7 +313,7 @@ export default function NewRecipePage() {
               type="text"
               value={draft.author}
               onChange={(e) => setDraft((d) => ({ ...d, author: e.target.value }))}
-              placeholder="e.g., Grandma, NYT Cooking, Ottolenghi"
+              placeholder="https://instagram.com/reel/... or Grandma"
               className={INPUT_CLASS}
             />
           </div>
@@ -206,19 +366,56 @@ export default function NewRecipePage() {
           </div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label htmlFor="cover_url" className="text-foreground text-xs font-semibold">
-            Photo URL (Optional)
+            Photo (Optional)
           </label>
-          <input
-            id="cover_url"
-            name="cover_url"
-            type="url"
-            value={draft.cover_url}
-            onChange={(e) => setDraft((d) => ({ ...d, cover_url: e.target.value }))}
-            placeholder="https://example.com/photo.jpg"
-            className={INPUT_CLASS}
-          />
+          <div className="flex gap-2">
+            <input
+              id="cover_url"
+              name="cover_url"
+              type="text"
+              value={draft.cover_url}
+              onChange={(e) => setDraft((d) => ({ ...d, cover_url: e.target.value }))}
+              placeholder="Paste an image URL or upload a photo..."
+              className={INPUT_CLASS}
+            />
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:text-primary inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors"
+            >
+              <AddPhotoAlternateOutlinedIcon sx={{ fontSize: 16 }} className="text-primary" />
+              <span>Upload</span>
+            </button>
+          </div>
+          {draft.cover_url && (
+            <div className="flex items-center gap-3 pt-1">
+              <div className="border-border bg-surface-elevated relative h-16 w-16 overflow-hidden rounded-lg border">
+                <Image
+                  src={draft.cover_url}
+                  alt="Recipe preview"
+                  fill
+                  unoptimized
+                  className="object-cover"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDraft((d) => ({ ...d, cover_url: "" }))}
+                className="text-muted hover:text-foreground cursor-pointer text-xs underline underline-offset-4"
+              >
+                Remove photo
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -231,7 +428,7 @@ export default function NewRecipePage() {
             rows={5}
             value={draft.ingredients}
             onChange={(e) => setDraft((d) => ({ ...d, ingredients: e.target.value }))}
-            placeholder="500g bread flour&#10;400ml lukewarm water&#10;7g instant yeast&#10;10g salt&#10;Extra virgin olive oil"
+            placeholder={"500g bread flour\n400ml lukewarm water\n7g instant yeast\n10g salt\nExtra virgin olive oil"}
             className={`${INPUT_CLASS} resize-none`}
           />
         </div>
@@ -246,7 +443,7 @@ export default function NewRecipePage() {
             rows={7}
             value={draft.instructions}
             onChange={(e) => setDraft((d) => ({ ...d, instructions: e.target.value }))}
-            placeholder="Combine flour, yeast, water, and salt into a wet dough.&#10;Perform stretch and folds every 30 minutes for 2 hours.&#10;Transfer to an oiled baking tray and dimple with fingers.&#10;Bake at 220°C for 25 minutes until golden."
+            placeholder={"Combine flour, yeast, water, and salt into a wet dough.\nPerform stretch and folds every 30 minutes for 2 hours.\nTransfer to an oiled baking tray and dimple with fingers.\nBake at 220°C for 25 minutes until golden."}
             className={`${INPUT_CLASS} resize-none`}
           />
         </div>
