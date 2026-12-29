@@ -73,7 +73,7 @@ export function PaletteNavAction({
       onClick={onClick}
       className={`group flex w-full cursor-pointer items-center justify-between rounded-lg border p-2.5 text-left transition-colors ${
         isSelected
-          ? "bg-surface-elevated border-primary/35"
+          ? "border-transparent hover:bg-surface-elevated/70 sm:bg-surface-elevated sm:border-primary/35"
           : "hover:bg-surface-elevated/70 border-transparent"
       }`}
     >
@@ -81,7 +81,7 @@ export function PaletteNavAction({
         <div
           className={`border-border flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
             isSelected
-              ? "bg-primary/20 text-primary"
+              ? "bg-surface-elevated text-primary/70 sm:bg-primary/20 sm:text-primary"
               : "bg-surface-elevated text-primary/70 group-hover:bg-surface group-hover:text-primary"
           }`}
         >
@@ -89,14 +89,14 @@ export function PaletteNavAction({
         </div>
         <span
           className={`text-xs font-medium transition-colors ${
-            isSelected ? "text-primary font-semibold" : "text-foreground"
+            isSelected ? "text-foreground sm:text-primary sm:font-semibold" : "text-foreground"
           }`}
         >
           {label}
         </span>
       </div>
       <span
-        className={`font-mono text-[10px] transition-opacity ${
+        className={`hidden font-mono text-[10px] transition-opacity sm:inline ${
           isSelected ? "text-primary opacity-100" : "text-muted opacity-0 group-hover:opacity-100"
         }`}
       >
@@ -126,7 +126,7 @@ export function PaletteItemAction({
       onClick={onClick}
       className={`group flex w-full cursor-pointer items-center justify-between rounded-lg border p-2.5 text-left transition-colors ${
         isSelected
-          ? "bg-surface-elevated border-primary/40 shadow-xs"
+          ? "border-transparent hover:bg-surface-elevated/70 sm:bg-surface-elevated sm:border-primary/40 sm:shadow-xs"
           : "hover:bg-surface-elevated/70 border-transparent"
       }`}
     >
@@ -161,7 +161,7 @@ export function PaletteItemAction({
             <h3
               className={`truncate text-sm font-medium transition-colors ${
                 isSelected
-                  ? "text-primary font-semibold"
+                  ? "text-foreground group-hover:text-primary sm:text-primary sm:font-semibold"
                   : "text-foreground group-hover:text-primary"
               }`}
             >
@@ -211,7 +211,7 @@ export function PaletteItemAction({
         </div>
       </div>
 
-      <div className="shrink-0 pl-2">
+      <div className="hidden shrink-0 pl-2 sm:block">
         <span
           className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] transition-all ${
             isSelected
@@ -219,7 +219,7 @@ export function PaletteItemAction({
               : "text-muted opacity-0 group-hover:opacity-100"
           }`}
         >
-          <span className="hidden sm:inline">Open</span>
+          <span>Open</span>
           <span>↵</span>
         </span>
       </div>

@@ -16,6 +16,7 @@
 import { useState, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
+import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
   searchExternalMedia,
@@ -219,7 +220,6 @@ export function AddMediaModal({ onClose, initialOptions }: AddMediaModalProps) {
                   setType(t)
                   setSelectedStatus(STATUS_OPTIONS_BY_TYPE[t][0].value)
                   setShowManualBook(false)
-                  setQuery("")
                   setResults([])
                 }}
                 className={`min-w-16 flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
@@ -410,16 +410,13 @@ export function AddMediaModal({ onClose, initialOptions }: AddMediaModalProps) {
               {visibleResults.length === 0 && !hasValidQuery && type === "recipe" && !error && (
                 <div className="animate-fade-in flex flex-col items-center gap-3 p-8 text-center">
                   <span className="text-muted text-xs">Have a family recipe? Skip the search.</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose()
-                      router.push("/recipes/new")
-                    }}
-                    className="bg-primary text-primary-fg cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold shadow-xs transition-opacity hover:opacity-90"
+                  <Link
+                    href="/recipes/new"
+                    onClick={onClose}
+                    className="bg-primary text-primary-fg rounded-xl px-3.5 py-2 text-xs font-semibold shadow-xs transition-opacity hover:opacity-90"
                   >
                     + Write or Import Recipe
-                  </button>
+                  </Link>
                 </div>
               )}
 
@@ -429,16 +426,13 @@ export function AddMediaModal({ onClose, initialOptions }: AddMediaModalProps) {
                     No results found for &ldquo;{query}&rdquo;.
                   </span>
                   {type === "recipe" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose()
-                        router.push("/recipes/new")
-                      }}
-                      className="bg-surface-elevated border-border text-foreground hover:border-primary hover:text-primary cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors"
+                    <Link
+                      href="/recipes/new"
+                      onClick={onClose}
+                      className="bg-surface-elevated border-border text-foreground hover:border-primary hover:text-primary rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors"
                     >
                       Write or Import Recipe
-                    </button>
+                    </Link>
                   )}
                   {type === "book" && (
                     <button
