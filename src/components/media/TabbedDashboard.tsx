@@ -2,12 +2,14 @@
 
 import { useState, useMemo, useEffect, useRef, useOptimistic, ViewTransition } from "react"
 import { useSearchParams, usePathname } from "next/navigation"
+import Link from "next/link"
 import type { MediaItem, MediaType } from "@/lib/supabase/database.types"
 import { MediaGrid } from "./MediaGrid"
 import type { MediaOptimisticUpdate } from "./MediaCard"
 import { GalleryFilterBar, SORT_OPTIONS, VIEW_MODES, type ViewMode, type FacetOption } from "./GalleryFilterBar"
 import { PageHeader } from "@/components/layout/PageHeader"
 import SyncIcon from "@mui/icons-material/Sync"
+import AddIcon from "@mui/icons-material/Add"
 import { syncAllSeriesAction, syncAllMoviesAction } from "@/lib/actions/mediaSyncActions"
 import { syncAllBooksAction } from "@/lib/actions/bookActions"
 import {
@@ -167,7 +169,7 @@ export function TabbedDashboardLoading({
 }: TabbedDashboardLoadingProps) {
   const tabs = TABS_BY_TYPE[type]
   const hasCreatorFilter = Boolean(CREATOR_FILTER_CONFIG[type])
-  const hasSyncButton = Boolean(SYNC_CONFIG[type])
+  const hasSyncButton = Boolean(SYNC_CONFIG[type]) || type === "recipe"
 
   return (
     <ViewTransition exit="vault-skeleton">
@@ -197,12 +199,10 @@ export function TabbedDashboardLoading({
               <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
               <Skeleton className="h-8 w-15 shrink-0 rounded-lg sm:order-last" />
             </div>
-            <div className="flex items-center justify-between gap-1.5 sm:contents">
-              <div className="flex items-center gap-1.5 sm:contents">
-                <Skeleton className="h-8 w-16 rounded-lg" />
-                {hasCreatorFilter && <Skeleton className="h-8 w-20 rounded-lg" />}
-              </div>
-              <Skeleton className="h-8 w-32 rounded-lg" />
+            <div className="flex items-center gap-1.5 sm:contents">
+              <Skeleton className="h-8 w-16 shrink-0 rounded-lg" />
+              {hasCreatorFilter && <Skeleton className="h-8 w-20 shrink-0 rounded-lg" />}
+              <Skeleton className="h-8 flex-1 rounded-lg sm:w-32 sm:flex-initial" />
             </div>
           </div>
         </div>
@@ -451,7 +451,7 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
     emptyParts.push(`${creatorConfig.label.toLowerCase()} (${selectedCreators.join(", ")})`)
   }
 
-  const syncAction = syncConfig ? (
+  const headerAction = syncConfig ? (
     <VaultTooltip label={syncConfig.tooltip} enabled={!isSyncing} placement="bottom">
       <button
         type="button"
@@ -466,6 +466,14 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
         <span>{isSyncing ? syncConfig.pendingLabel : syncConfig.label}</span>
       </button>
     </VaultTooltip>
+  ) : type === "recipe" ? (
+    <Link
+      href="/recipes/new"
+      className="border-primary/35 bg-primary/12 text-primary hover:bg-primary/20 flex h-8 shrink-0 items-center gap-1 rounded-lg border px-3 text-xs font-semibold shadow-2xs transition-colors"
+    >
+      <AddIcon sx={{ fontSize: 15 }} />
+      <span>New Recipe</span>
+    </Link>
   ) : undefined
 
   return (
@@ -476,7 +484,7 @@ export function TabbedDashboard({ type, items, title, accent, description }: Tab
             title={title}
             accent={accent}
             description={description}
-            action={syncAction}
+            action={headerAction}
           />
         )}
 

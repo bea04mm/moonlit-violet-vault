@@ -306,45 +306,43 @@ export function GalleryFilterBar({
           </div>
 
           {/* Mobile Row 2: Filter Toggles + Sort */}
-          <div className="flex items-center justify-between gap-1.5 sm:contents">
-            <div className="flex items-center gap-1.5 sm:contents">
-              {filterToggles.map((toggle) => {
-                const isOpen = openFilter === toggle.id
-                const isHighlighted = toggle.count > 0 || isOpen
-                return (
-                  <VaultTooltip key={toggle.id} label={toggle.tooltip} placement="bottom">
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => {
-                        setFilterQuery("")
-                        setOpenFilter((prev) => (prev === toggle.id ? null : toggle.id))
-                      }}
-                      className={`flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                        isHighlighted
-                          ? "bg-primary/12 text-primary border-primary/35 font-semibold"
-                          : "border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated"
-                      }`}
-                    >
-                      <span>{toggle.label}</span>
-                      {toggle.count > 0 && (
-                        <span className="bg-primary/20 text-primary flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold">
-                          {toggle.count}
-                        </span>
-                      )}
-                      <KeyboardArrowDownIcon
-                        sx={{ fontSize: 15 }}
-                        className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
-                      />
-                    </button>
-                  </VaultTooltip>
-                )
-              })}
-            </div>
+          <div className="flex items-center gap-1.5 sm:contents">
+            {filterToggles.map((toggle) => {
+              const isOpen = openFilter === toggle.id
+              const isHighlighted = toggle.count > 0 || isOpen
+              return (
+                <VaultTooltip key={toggle.id} label={toggle.tooltip} placement="bottom">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => {
+                      setFilterQuery("")
+                      setOpenFilter((prev) => (prev === toggle.id ? null : toggle.id))
+                    }}
+                    className={`flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                      isHighlighted
+                        ? "bg-primary/12 text-primary border-primary/35 font-semibold"
+                        : "border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated"
+                    }`}
+                  >
+                    <span>{toggle.label}</span>
+                    {toggle.count > 0 && (
+                      <span className="bg-primary/20 text-primary flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold">
+                        {toggle.count}
+                      </span>
+                    )}
+                    <KeyboardArrowDownIcon
+                      sx={{ fontSize: 15 }}
+                      className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                </VaultTooltip>
+              )
+            })}
 
             <VaultTooltip label="Sort items" enabled={!sortOpen} placement="bottom">
-              <div className="border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated flex h-8 shrink-0 items-center rounded-lg border transition-colors">
-                <FormControl size="small">
+              <div className="border-border bg-surface text-muted hover:text-foreground hover:bg-surface-elevated flex h-8 min-w-0 flex-1 items-center rounded-lg border transition-colors sm:flex-initial">
+                <FormControl size="small" fullWidth>
                   <Select
                     value={sortBy}
                     open={sortOpen}

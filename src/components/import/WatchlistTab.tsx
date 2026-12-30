@@ -17,6 +17,8 @@ import { toast } from "sonner"
 import FileUploadIcon from "@mui/icons-material/FileUpload"
 import LiveTvIcon from "@mui/icons-material/LiveTv"
 import ContentCopyIcon from "@mui/icons-material/ContentCopy"
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown"
+import { FormControl, Select, MenuItem } from "@mui/material"
 import {
   JUSTWATCH_SNIPPET,
   parseWatchlistInput,
@@ -208,12 +210,12 @@ export default function WatchlistTab() {
         </li>
       </ol>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div className="bg-surface-elevated border-border inline-flex rounded-xl border p-1 text-xs">
+      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="bg-surface-elevated border-border grid w-full grid-cols-3 rounded-xl border p-1 text-xs sm:inline-flex sm:w-auto">
           {(
             [
               ["want_to_watch", "To Watch"],
-              ["watching", "Currently Watching"],
+              ["watching", "Watching"],
               ["watched", "Already Seen"],
             ] as const
           ).map(([val, label]) => (
@@ -221,7 +223,7 @@ export default function WatchlistTab() {
               key={val}
               type="button"
               onClick={() => setWatchlistStatus(val)}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+              className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-center font-semibold whitespace-nowrap transition-colors sm:px-3 ${
                 watchlistStatus === val
                   ? "bg-primary text-primary-fg"
                   : "text-muted hover:text-foreground"
@@ -232,28 +234,56 @@ export default function WatchlistTab() {
           ))}
         </div>
 
-        <select
-          value={watchlistType}
-          onChange={(e) => setWatchlistType(e.target.value as WatchlistType)}
-          aria-label="Default media type"
-          className="bg-surface-elevated border-border text-foreground rounded-xl border px-3 py-2 text-xs font-medium"
-        >
-          <option value="auto">Type: Auto-detect</option>
-          <option value="movie">Type: Movies only</option>
-          <option value="series">Type: Series only</option>
-        </select>
+        <div className="grid w-full grid-cols-2 gap-2 sm:contents">
+          <div className="border-border bg-surface-elevated text-foreground hover:border-primary/50 flex h-9 items-center rounded-xl border transition-colors">
+            <FormControl size="small" fullWidth>
+              <Select
+                value={watchlistType}
+                onChange={(e) => setWatchlistType(e.target.value as WatchlistType)}
+                inputProps={{ "aria-label": "Default media type" }}
+                IconComponent={KeyboardArrowDownIcon}
+                sx={{
+                  height: 34,
+                  fontSize: "0.75rem",
+                  fontWeight: 500,
+                  borderRadius: "0.75rem",
+                  bgcolor: "transparent",
+                  color: "inherit",
+                  "& .MuiOutlinedInput-notchedOutline, &:hover .MuiOutlinedInput-notchedOutline, &.Mui-focused .MuiOutlinedInput-notchedOutline":
+                    { border: "none" },
+                  "& .MuiSelect-select": {
+                    py: "5px",
+                    pl: "12px",
+                    pr: "28px !important",
+                    display: "flex",
+                    alignItems: "center",
+                  },
+                  "& .MuiSvgIcon-root": {
+                    color: "var(--color-muted)",
+                    fontSize: 16,
+                    right: "8px",
+                  },
+                }}
+              >
+                <MenuItem value="auto">Type: Auto-detect</MenuItem>
+                <MenuItem value="movie">Type: Movies only</MenuItem>
+                <MenuItem value="series">Type: Series only</MenuItem>
+              </Select>
+            </FormControl>
+          </div>
 
-        <label className="bg-surface-elevated hover:bg-surface-hover border-border hover:border-primary/50 text-foreground inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors">
-          <FileUploadIcon sx={{ fontSize: 15 }} />
-          <span>Upload CSV / JSON</span>
-          <input
-            type="file"
-            hidden
-            accept=".csv,.json,.txt"
-            disabled={isImportingWatchlist}
-            onChange={handleWatchlistFile}
-          />
-        </label>
+          <label className="bg-surface-elevated hover:bg-surface-hover border-border hover:border-primary/50 text-foreground inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors">
+            <FileUploadIcon sx={{ fontSize: 15 }} />
+            <span>Upload CSV / JSON</span>
+            <input
+              type="file"
+              hidden
+              accept=".csv,.json,.txt"
+              disabled={isImportingWatchlist}
+              onChange={handleWatchlistFile}
+            />
+          </label>
+        </div>
       </div>
 
       <textarea
@@ -265,13 +295,13 @@ export default function WatchlistTab() {
         className="bg-surface-elevated border-border text-foreground placeholder:text-muted/60 focus:border-primary mt-3 w-full rounded-xl border p-3 font-mono text-xs outline-none"
       />
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button
             type="button"
             disabled={isPreviewingWatchlist || isImportingWatchlist || !watchlistText.trim()}
             onClick={() => runWatchlistPreview(watchlistText)}
-            className="bg-surface-elevated hover:bg-surface-hover border-border hover:border-primary/50 text-foreground inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            className="bg-surface-elevated hover:bg-surface-hover border-border hover:border-primary/50 text-foreground inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
           >
             <span>
               {isPreviewingWatchlist ? `Checking... ${watchlistProgress}%` : "Preview Matches"}
@@ -282,7 +312,7 @@ export default function WatchlistTab() {
             type="button"
             disabled={isImportingWatchlist || isPreviewingWatchlist || !watchlistText.trim()}
             onClick={() => runWatchlistImport(watchlistText)}
-            className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold transition-all duration-200 select-none ${
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap transition-all duration-200 select-none sm:px-5 ${
               isImportingWatchlist || isPreviewingWatchlist || !watchlistText.trim()
                 ? "bg-surface-elevated text-muted border-border cursor-not-allowed border opacity-60"
                 : "bg-primary hover:bg-primary-hover text-primary-fg shadow-card hover:shadow-card-hover border-primary/30 cursor-pointer border active:scale-95"
