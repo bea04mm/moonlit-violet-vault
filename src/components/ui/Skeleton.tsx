@@ -653,7 +653,10 @@ export function RecipeFormSkeleton() {
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-10 w-full rounded-xl" />
           </div>
-          <Skeleton className="h-10 w-full rounded-xl" />
+          <div className="flex gap-2">
+            <Skeleton className="h-10 flex-1 rounded-xl" />
+            <Skeleton className="h-10 w-24 shrink-0 rounded-xl" />
+          </div>
           <Skeleton className="h-28 w-full rounded-xl" />
           <Skeleton className="h-32 w-full rounded-xl" />
           <div className="flex justify-end gap-2 pt-2">
