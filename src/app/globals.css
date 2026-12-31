@@ -352,6 +352,10 @@ html.theme-switching::view-transition-new(root) {
   }
 }
 
+html {
+  overflow-x: clip;
+}
+
 html,
 body {
   overscroll-behavior-y: contain;
@@ -362,7 +366,6 @@ body {
   color: var(--color-foreground);
   font-family: var(--font-sans);
   min-height: 100vh;
-  overflow-x: clip;
 }
 
 /* Scrollbar — styled for the vault aesthetic */

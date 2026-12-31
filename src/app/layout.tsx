@@ -103,7 +103,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} ${caveat.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} ${caveat.variable} antialiased`}
     >
       <head>
         <script
@@ -112,7 +112,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="bg-background text-foreground flex min-h-full flex-col">
+      <body className="bg-background text-foreground flex min-h-screen flex-col">
         <AppRouterCacheProvider>
           <MuiProvider>
             <ServiceWorkerRegister />

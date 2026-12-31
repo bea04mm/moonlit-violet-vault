@@ -1,11 +1,13 @@
 /**
- * Full detail view for a single vault item.
+ * Full detail view for a single vault item (movie, series, book, or recipe).
+ * Renders a breathable editorial header on mobile and a 2-column layout on `md+`
+ * with a viewport-fixed left metadata sidebar alongside the scrollable main column.
  *
  * @packageDocumentation
  */
 "use client"
 
-import { useState, useEffect, useRef, ViewTransition } from "react"
+import { useState, useEffect, ViewTransition } from "react"
 import dynamic from "next/dynamic"
 import Image from "next/image"
 import Link from "next/link"
@@ -28,6 +30,8 @@ import {
   getCoverPlaceholder,
   getOptimizedCoverUrl,
   formatSynopsis,
+  hasAiredUnwatchedEpisode,
+  isSeriesWaiting,
   parseCreators,
 } from "@/lib/utils/formatters"
 import { ProgressLogger } from "./ProgressLogger"
@@ -42,12 +46,9 @@ import FavoriteIcon from "@mui/icons-material/Favorite"
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder"
 import StarIcon from "@mui/icons-material/Star"
 import SyncIcon from "@mui/icons-material/Sync"
-import CheckIcon from "@mui/icons-material/Check"
 import RateReviewIcon from "@mui/icons-material/RateReview"
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined"
 import OpenInNewIcon from "@mui/icons-material/OpenInNew"
-import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined"
-import RestartAltIcon from "@mui/icons-material/RestartAlt"
 
 const BookMatchFixer = dynamic(
   () => import("./BookMatchFixer").then((m) => m.BookMatchFixer),
@@ -58,11 +59,11 @@ const BookProgressPanel = dynamic(
   { ssr: false, loading: () => <BookProgressHubSkeleton /> }
 )
 const BookReadingJournal = dynamic(
-  () => import("./BookProgressPanel").then((m) => m.BookReadingJournal),
+  () => import("./BookReadingJournal").then((m) => m.BookReadingJournal),
   { ssr: false, loading: () => <BookJournalSkeleton /> }
 )
 const SeriesUpNextCard = dynamic(
-  () => import("./SeriesEpisodeTracker").then((m) => m.SeriesUpNextCard),
+  () => import("./SeriesUpNextCard").then((m) => m.SeriesUpNextCard),
   { ssr: false, loading: () => <SeriesUpNextSkeleton /> }
 )
 const SeriesEpisodeTracker = dynamic(
@@ -72,6 +73,10 @@ const SeriesEpisodeTracker = dynamic(
 const TmdbMatchFixer = dynamic(
   () => import("./TmdbMatchFixer").then((m) => m.TmdbMatchFixer),
   { ssr: false, loading: () => <Skeleton className="h-9 w-full rounded-xl" /> }
+)
+const RecipeKitchenSection = dynamic(
+  () => import("./RecipeKitchenSection").then((m) => m.RecipeKitchenSection),
+  { ssr: false, loading: () => <Skeleton className="h-48 w-full rounded-xl" /> }
 )
 
 export interface MediaDetailProps {
@@ -110,77 +115,6 @@ export function MediaDetail({ item }: MediaDetailProps) {
   const [isFavorite, setIsFavorite] = useState<boolean>(item.is_favorite)
   const [currentStatus, setCurrentStatus] = useState<MediaStatus>(item.status)
   const [isRefreshing, setIsRefreshing] = useState(false)
-  const recipeStorageKey = `vault-recipe-check:${item.id}`
-  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(() => {
-    if (typeof window === "undefined" || item.type !== "recipe") return new Set()
-    try {
-      const saved = JSON.parse(localStorage.getItem(recipeStorageKey) || "{}")
-      return new Set(Array.isArray(saved.ing) ? saved.ing : [])
-    } catch {
-      return new Set()
-    }
-  })
-  const [checkedSteps, setCheckedSteps] = useState<Set<number>>(() => {
-    if (typeof window === "undefined" || item.type !== "recipe") return new Set()
-    try {
-      const saved = JSON.parse(localStorage.getItem(recipeStorageKey) || "{}")
-      return new Set(Array.isArray(saved.steps) ? saved.steps : [])
-    } catch {
-      return new Set()
-    }
-  })
-  const [wakeLockActive, setWakeLockActive] = useState(false)
-  const wakeLockRef = useRef<WakeLockSentinel | null>(null)
-
-  useEffect(() => {
-    if (item.type !== "recipe") return
-    try {
-      localStorage.setItem(
-        recipeStorageKey,
-        JSON.stringify({ ing: [...checkedIngredients], steps: [...checkedSteps] })
-      )
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [item.type, recipeStorageKey, checkedIngredients, checkedSteps])
-
-  useEffect(() => {
-    return () => {
-      wakeLockRef.current?.release().catch(() => {})
-    }
-  }, [])
-
-  const toggleWakeLock = async () => {
-    if (wakeLockRef.current) {
-      await wakeLockRef.current.release().catch(() => {})
-      wakeLockRef.current = null
-      setWakeLockActive(false)
-      return
-    }
-    try {
-      if (!("wakeLock" in navigator)) {
-        toast.error("Screen Wake Lock is not supported in this browser.")
-        return
-      }
-      const sentinel = await navigator.wakeLock.request("screen")
-      wakeLockRef.current = sentinel
-      setWakeLockActive(true)
-      sentinel.addEventListener("release", () => {
-        wakeLockRef.current = null
-        setWakeLockActive(false)
-      })
-      toast.success("Kitchen Mode active — screen will stay awake")
-    } catch {
-      toast.error("Could not activate Screen Wake Lock.")
-    }
-  }
-
-  const toggleIndex = (set: Set<number>, idx: number) => {
-    const next = new Set(set)
-    if (next.has(idx)) next.delete(idx)
-    else next.add(idx)
-    return next
-  }
 
   const coverSrc = getOptimizedCoverUrl(item.cover_url) ?? getCoverPlaceholder(item.title)
 
@@ -277,11 +211,13 @@ export function MediaDetail({ item }: MediaDetailProps) {
         ? item.type === "book"
           ? "want_to_read"
           : "want_to_watch"
-        : item.type === "series" && currentStatus === "watched"
-          ? item.tmdb_status === "Returning Series"
-            ? "waiting"
-            : "ended"
-          : currentStatus
+        : item.type === "series" && isSeriesWaiting({ ...item, status: currentStatus })
+          ? "waiting"
+          : item.type === "series" && currentStatus === "watched"
+            ? hasAiredUnwatchedEpisode(item)
+              ? "watching"
+              : "ended"
+            : currentStatus
 
   const creatorNodes = recipeSourceUrl ? (
     <a
@@ -426,7 +362,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
     ) : null
 
   const actionStrip = (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <div className="min-w-0 flex-1">{favoriteButton}</div>
       {matchFixer && <div className="min-w-0 flex-1">{matchFixer}</div>}
       {refreshButton}
@@ -539,8 +475,9 @@ export function MediaDetail({ item }: MediaDetailProps) {
 
           {/* Desktop 2-Column Layout (md+) */}
           <div className="flex w-full flex-col items-start gap-6 md:flex-row md:gap-8 lg:gap-10">
-            {/* Left Sticky Sidebar: Pinned immediately at TopNav + main padding (5.5rem) */}
-            <aside className="custom-scrollbar hidden shrink-0 flex-col gap-3.5 md:sticky md:top-[5.5rem] md:flex md:max-h-[calc(100vh-6.5rem)] md:w-60 md:overflow-y-auto lg:w-64">
+            {/* Left Fixed Sidebar: Placeholder reserves column width while aside stays pinned to viewport */}
+            <div className="hidden shrink-0 md:block md:w-60 lg:w-64">
+              <aside className="fixed top-[5.5rem] z-20 flex w-60 flex-col gap-3 lg:w-64">
               <div className="border-border bg-surface-elevated shadow-card relative aspect-2/3 w-full shrink-0 overflow-hidden rounded-xl border">
                 <Image
                   src={coverSrc}
@@ -554,7 +491,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
               </div>
 
               {/* Structured Linear-Style Properties Card */}
-              <div className="border-border bg-surface shadow-card divide-border-subtle divide-y overflow-hidden rounded-xl border text-xs">
+              <div className="border-border bg-surface shadow-card divide-border-subtle shrink-0 divide-y overflow-hidden rounded-xl border text-xs">
                 <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                   <span className="text-muted font-medium">Status</span>
                   <div className="flex items-center gap-1.5">
@@ -616,7 +553,8 @@ export function MediaDetail({ item }: MediaDetailProps) {
               </div>
 
               {actionStrip}
-            </aside>
+              </aside>
+            </div>
 
             {/* Right Main Column */}
             <div className="flex w-full min-w-0 flex-1 flex-col gap-6">
@@ -743,158 +681,7 @@ export function MediaDetail({ item }: MediaDetailProps) {
                     )}
 
                     {/* Interactive Recipe Cooking Checklist */}
-                    {item.type === "recipe" && (
-                      <div className="space-y-4">
-                        <div className="border-border bg-surface flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-4 py-2.5">
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-handwriting text-accent text-lg leading-none select-none">
-                              kitchen mode
-                            </span>
-                            {item.prep_time_minutes ? (
-                              <span className="bg-surface-elevated border-border text-muted rounded-md border px-2 py-0.5 font-mono text-[11px]">
-                                Prep {formatDuration(item.prep_time_minutes)}
-                              </span>
-                            ) : null}
-                            {item.cook_time_minutes ? (
-                              <span className="bg-surface-elevated border-border text-muted rounded-md border px-2 py-0.5 font-mono text-[11px]">
-                                Cook {formatDuration(item.cook_time_minutes)}
-                              </span>
-                            ) : null}
-                            {item.recipe_yield ? (
-                              <span className="bg-surface-elevated border-border text-muted rounded-md border px-2 py-0.5 font-mono text-[11px]">
-                                {item.recipe_yield}
-                              </span>
-                            ) : null}
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {(checkedIngredients.size > 0 || checkedSteps.size > 0) && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCheckedIngredients(new Set())
-                                  setCheckedSteps(new Set())
-                                }}
-                                className="border-border bg-surface-elevated text-muted hover:text-foreground inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors"
-                              >
-                                <RestartAltIcon sx={{ fontSize: 14 }} />
-                                <span>Reset</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={toggleWakeLock}
-                              aria-pressed={wakeLockActive}
-                              className={`inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
-                                wakeLockActive
-                                  ? "border-primary/40 bg-primary/15 text-primary"
-                                  : "border-border bg-surface-elevated text-muted hover:text-foreground"
-                              }`}
-                            >
-                              <LightModeOutlinedIcon sx={{ fontSize: 14 }} />
-                              <span>{wakeLockActive ? "Screen Awake" : "Keep Awake"}</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                        {item.ingredients && item.ingredients.length > 0 && (
-                          <div className="border-border bg-surface shadow-card rounded-xl border p-4 lg:col-span-5">
-                            <div className="mb-3 flex items-baseline justify-between gap-2">
-                              <div className="flex items-baseline gap-2">
-                                <h3 className="text-heading text-sm font-semibold">Ingredients</h3>
-                                <span className="font-handwriting text-accent text-lg leading-none select-none">
-                                  from the kitchen
-                                </span>
-                              </div>
-                              <span className="text-muted font-mono text-[11px]">
-                                {checkedIngredients.size}/{item.ingredients.length}
-                              </span>
-                            </div>
-                            <div className="space-y-1.5">
-                              {item.ingredients.map((ing, i) => {
-                                const done = checkedIngredients.has(i)
-                                return (
-                                  <button
-                                    key={i}
-                                    type="button"
-                                    onClick={() =>
-                                      setCheckedIngredients((prev) => toggleIndex(prev, i))
-                                    }
-                                    className="hover:bg-surface-elevated/70 flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors"
-                                  >
-                                    <span
-                                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                                        done
-                                          ? "bg-primary border-primary text-primary-fg"
-                                          : "border-border bg-surface-elevated"
-                                      }`}
-                                    >
-                                      {done && <CheckIcon sx={{ fontSize: 11 }} />}
-                                    </span>
-                                    <span
-                                      className={
-                                        done ? "text-muted line-through" : "text-foreground/90"
-                                      }
-                                    >
-                                      {ing}
-                                    </span>
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        )}
-                        {item.instructions && item.instructions.length > 0 && (
-                          <div className="border-border bg-surface shadow-card rounded-xl border p-4 lg:col-span-7">
-                            <div className="mb-3 flex items-baseline justify-between gap-2">
-                              <div className="flex items-baseline gap-2">
-                                <h3 className="text-heading text-sm font-semibold">Instructions</h3>
-                                <span className="font-handwriting text-accent text-lg leading-none select-none">
-                                  step by step
-                                </span>
-                              </div>
-                              <span className="text-muted font-mono text-[11px]">
-                                {checkedSteps.size}/{item.instructions.length}
-                              </span>
-                            </div>
-                            <div className="space-y-2.5">
-                              {item.instructions.map((step, i) => {
-                                const done = checkedSteps.has(i)
-                                return (
-                                  <button
-                                    key={i}
-                                    type="button"
-                                    onClick={() => setCheckedSteps((prev) => toggleIndex(prev, i))}
-                                    className={`hover:bg-surface-elevated/70 flex w-full cursor-pointer items-start gap-3 rounded-xl p-2.5 text-left text-sm leading-relaxed transition-colors ${
-                                      done ? "opacity-55" : ""
-                                    }`}
-                                  >
-                                    <span
-                                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold transition-colors ${
-                                        done
-                                          ? "bg-primary text-primary-fg"
-                                          : "bg-primary/15 text-primary"
-                                      }`}
-                                    >
-                                      {done ? <CheckIcon sx={{ fontSize: 13 }} /> : i + 1}
-                                    </span>
-                                    <p
-                                      className={
-                                        done ? "text-muted line-through" : "text-foreground/90"
-                                      }
-                                    >
-                                      {step}
-                                    </p>
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        )}
-                        </div>
-                      </div>
-                    )}
+                    {item.type === "recipe" && <RecipeKitchenSection item={item} />}
 
                     {/* Mobile Tags (kept out of the hero so the top breathes) */}
                     {unifiedTags.length > 0 && (
