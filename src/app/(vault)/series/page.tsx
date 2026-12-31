@@ -1,6 +1,6 @@
 /**
  * TV Series gallery — server-fetched list with tabs:
- * Watching, To Watch, Waiting (returning series), and Ended.
+ * Watching, To Watch, Waiting (caught-up series awaiting unaired/returning episodes), and Ended.
  *
  * @packageDocumentation
  */

@@ -20,6 +20,7 @@ import {
   getOptimizedCoverUrl,
   getUpcomingEpisodeDate,
   hasAiredUnwatchedEpisode,
+  isSeriesWaiting,
   parseCreators,
 } from "@/lib/utils/formatters"
 import { memo, useOptimistic, useState, useTransition } from "react"
@@ -79,13 +80,11 @@ export const MediaCard = memo(function MediaCard({
     optimisticItem.type === "series" &&
     optimisticItem.status === "watched" &&
     hasAiredUnwatchedEpisode(optimisticItem)
+  const isWaitingSeries = isSeriesWaiting(optimisticItem)
   const isWatchingSeries =
-    optimisticItem.type === "series" && (optimisticItem.status === "watching" || hasNewEpisodes)
-  const isWaitingSeries =
     optimisticItem.type === "series" &&
-    optimisticItem.status === "watched" &&
-    optimisticItem.tmdb_status === "Returning Series" &&
-    !hasNewEpisodes
+    (optimisticItem.status === "watching" || hasNewEpisodes) &&
+    !isWaitingSeries
   const hasRating = optimisticItem.user_rating !== null && optimisticItem.user_rating !== undefined
 
   const nextEp = getNextEpisodeInfo(optimisticItem)
@@ -135,7 +134,8 @@ export const MediaCard = memo(function MediaCard({
       ? computeSeriesProgress(
           newSeasonProgress,
           optimisticItem.status,
-          optimisticItem.episode_count
+          optimisticItem.episode_count,
+          optimisticItem.tmdb_status
         )
       : {
           episodesSeen: optimisticItem.episodes_seen + 1,

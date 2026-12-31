@@ -15,6 +15,7 @@ import { syncAllBooksAction } from "@/lib/actions/bookActions"
 import {
   parseCreators,
   hasAiredUnwatchedEpisode,
+  isSeriesWaiting,
   getLastModifiedTime,
   getUpcomingEpisodeDate,
 } from "@/lib/utils/formatters"
@@ -48,24 +49,20 @@ const TABS_BY_TYPE: Record<MediaType, TabConfig[]> = {
       id: "watching",
       label: "Watching",
       filterFn: (i) =>
-        i.status === "watching" || (i.status === "watched" && hasAiredUnwatchedEpisode(i)),
+        (i.status === "watching" || (i.status === "watched" && hasAiredUnwatchedEpisode(i))) &&
+        !isSeriesWaiting(i),
     },
     { id: "want_to_watch", label: "To Watch", filterFn: (i) => i.status === "want_to_watch" },
     {
       id: "waiting",
       label: "Waiting",
-      filterFn: (i) =>
-        i.status === "watched" &&
-        i.tmdb_status === "Returning Series" &&
-        !hasAiredUnwatchedEpisode(i),
+      filterFn: (i) => isSeriesWaiting(i),
     },
     {
       id: "ended",
       label: "Ended",
       filterFn: (i) =>
-        i.status === "watched" &&
-        i.tmdb_status !== "Returning Series" &&
-        !hasAiredUnwatchedEpisode(i),
+        i.status === "watched" && !hasAiredUnwatchedEpisode(i) && !isSeriesWaiting(i),
     },
   ],
   movie: [

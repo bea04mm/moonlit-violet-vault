@@ -74,6 +74,22 @@ export function formatSynopsis(text: string | null | undefined): string {
     .trim()
 }
 
+const ONGOING_TMDB_STATUSES = new Set(["Returning Series", "In Production", "Planned"])
+
+/**
+ * Returns true if an episode has already aired on or before `today` (`YYYY-MM-DD`).
+ * When `treatNullAsUnaired` is true (e.g. ongoing/returning shows on TMDB), episodes
+ * with no announced air date yet (`air_date: null`) are treated as unaired (TBA).
+ */
+export function isEpisodeAired(
+  airDate: string | null | undefined,
+  today: string,
+  treatNullAsUnaired = false
+): boolean {
+  if (!airDate) return !treatNullAsUnaired
+  return airDate.slice(0, 10) <= today
+}
+
 /**
  * Computes total watched episodes and resolved series status from `season_progress`,
  * marking a series `"watched"` once all aired regular episodes (excluding Specials `"0"`) are watched.
@@ -81,9 +97,11 @@ export function formatSynopsis(text: string | null | undefined): string {
 export function computeSeriesProgress(
   seasonProgress: Record<string, SeasonData>,
   currentStatus: MediaStatus,
-  episodeCount?: number | null
+  episodeCount?: number | null,
+  tmdbStatus?: string | null
 ): { episodesSeen: number; status: MediaStatus } {
   const today = new Date().toISOString().slice(0, 10)
+  const treatNullAsUnaired = Boolean(tmdbStatus && ONGOING_TMDB_STATUSES.has(tmdbStatus))
   let episodesSeen = 0
   let airedSeen = 0
   let airedTotal = 0
@@ -92,7 +110,7 @@ export function computeSeriesProgress(
     episodesSeen += sData.watched
     if (sNum === "0" || !sData.episodes) continue
     for (const ep of Object.values(sData.episodes)) {
-      if (!ep.air_date || ep.air_date <= today) {
+      if (isEpisodeAired(ep.air_date, today, treatNullAsUnaired)) {
         airedTotal++
         if (ep.watched) airedSeen++
       }
@@ -118,21 +136,80 @@ export function computeSeriesProgress(
  * that hasn't been marked watched yet.
  */
 export function hasAiredUnwatchedEpisode(
-  item: Pick<MediaItem, "type" | "season_progress" | "episode_count" | "episodes_seen">
+  item: Pick<
+    MediaItem,
+    "type" | "season_progress" | "episode_count" | "episodes_seen" | "tmdb_status"
+  >
 ): boolean {
   if (item.type !== "series") return false
   const today = new Date().toISOString().slice(0, 10)
+  const treatNullAsUnaired = Boolean(
+    item.tmdb_status && ONGOING_TMDB_STATUSES.has(item.tmdb_status)
+  )
+  if (item.season_progress && Object.keys(item.season_progress).length > 0) {
+    return Object.entries(item.season_progress).some(
+      ([sNum, sData]) =>
+        sNum !== "0" &&
+        sData.episodes &&
+        Object.values(sData.episodes).some(
+          (ep) => !ep.watched && isEpisodeAired(ep.air_date, today, treatNullAsUnaired)
+        )
+    )
+  }
+  return Boolean(item.episode_count) && item.episodes_seen < (item.episode_count ?? 0)
+}
+
+/**
+ * Returns true if a series has at least one unwatched regular episode that hasn't
+ * aired yet (`air_date > today`, future `next_episode_air_date`, or TBA on an ongoing series).
+ */
+export function hasUnairedEpisode(
+  item: Pick<MediaItem, "type" | "tmdb_status" | "next_episode_air_date" | "season_progress">
+): boolean {
+  if (item.type !== "series") return false
+  const today = new Date().toISOString().slice(0, 10)
+  if (item.next_episode_air_date && item.next_episode_air_date.slice(0, 10) > today) {
+    return true
+  }
+  const treatNullAsUnaired = Boolean(
+    item.tmdb_status && ONGOING_TMDB_STATUSES.has(item.tmdb_status)
+  )
   if (item.season_progress) {
     return Object.entries(item.season_progress).some(
       ([sNum, sData]) =>
         sNum !== "0" &&
         sData.episodes &&
         Object.values(sData.episodes).some(
-          (ep) => !ep.watched && (!ep.air_date || ep.air_date <= today)
+          (ep) => !ep.watched && !isEpisodeAired(ep.air_date, today, treatNullAsUnaired)
         )
     )
   }
-  return Boolean(item.episode_count) && item.episodes_seen < (item.episode_count ?? 0)
+  return false
+}
+
+/**
+ * Returns true when an active or caught-up series (`watching` or `watched`) has no
+ * aired unwatched episodes left and is waiting for unaired/upcoming episodes or a returning season.
+ */
+export function isSeriesWaiting(
+  item: Pick<
+    MediaItem,
+    | "type"
+    | "status"
+    | "tmdb_status"
+    | "next_episode_air_date"
+    | "season_progress"
+    | "episode_count"
+    | "episodes_seen"
+  >
+): boolean {
+  if (item.type !== "series") return false
+  if (item.status !== "watching" && item.status !== "watched") return false
+  if (hasAiredUnwatchedEpisode(item)) return false
+  return (
+    (item.tmdb_status ? ONGOING_TMDB_STATUSES.has(item.tmdb_status) : false) ||
+    hasUnairedEpisode(item)
+  )
 }
 
 /**

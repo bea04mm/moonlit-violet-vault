@@ -19,7 +19,11 @@ import { MediaCardSkeleton, Skeleton } from "@/components/ui/Skeleton"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { FavoritesCarousel } from "@/components/media/FavoritesCarousel"
 import { DailySuggestions } from "@/components/media/DailySuggestions"
-import { hasAiredUnwatchedEpisode, getLastModifiedTime } from "@/lib/utils/formatters"
+import {
+  hasAiredUnwatchedEpisode,
+  isSeriesWaiting,
+  getLastModifiedTime,
+} from "@/lib/utils/formatters"
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward"
 
 export const metadata: Metadata = {
@@ -141,8 +145,9 @@ function DashboardShelvesSkeleton() {
 
 async function InProgressSection() {
   const { watchingItems, readingItems, watchedSeries } = await getInProgressData()
+  const activeWatching = watchingItems.filter((i) => !isSeriesWaiting(i))
   const newlyAiredWatching = watchedSeries.filter((i) => hasAiredUnwatchedEpisode(i))
-  const inProgressItems = [...watchingItems, ...newlyAiredWatching, ...readingItems]
+  const inProgressItems = [...activeWatching, ...newlyAiredWatching, ...readingItems]
     .sort((a, b) => getLastModifiedTime(b) - getLastModifiedTime(a) || a.id.localeCompare(b.id))
     .slice(0, 6)
 
