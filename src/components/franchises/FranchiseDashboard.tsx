@@ -696,17 +696,19 @@ export function FranchiseDashboard({
       )}
 
       {/* Add / Edit Individual Title Modal */}
-      <FranchiseItemEditorModal
-        isOpen={isAddTitleOpen || Boolean(editingItem)}
-        onClose={() => {
-          setIsAddTitleOpen(false)
-          setEditingItem(null)
-        }}
-        onSave={handleSaveTitle}
-        existingItem={editingItem}
-        availableEras={availableEras}
-        accentColor={brandColor}
-      />
+      {(isAddTitleOpen || Boolean(editingItem)) && (
+        <FranchiseItemEditorModal
+          isOpen
+          onClose={() => {
+            setIsAddTitleOpen(false)
+            setEditingItem(null)
+          }}
+          onSave={handleSaveTitle}
+          existingItem={editingItem}
+          availableEras={availableEras}
+          accentColor={brandColor}
+        />
+      )}
 
       {/* Edit Franchise Modal */}
       {isEditFranchiseOpen && (

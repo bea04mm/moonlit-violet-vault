@@ -10,6 +10,8 @@ import { FranchisesIndexView } from "@/components/franchises/FranchisesIndexView
 import { FranchisesIndexSkeleton } from "@/components/ui/Skeleton"
 import { getFranchisesHubData } from "@/lib/actions/franchiseQueries"
 
+export const dynamic = "force-dynamic"
+
 export const metadata: Metadata = {
   title: "Franchises · Moonlit Violet Vault",
   description: "Chronological master franchise archives and viewing checklists.",
