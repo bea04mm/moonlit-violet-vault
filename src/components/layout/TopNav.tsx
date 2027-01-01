@@ -1,8 +1,9 @@
 /**
  * Sticky editorial top navigation shell for all authenticated vault pages.
- * Houses primary media routes, utility links, theme toggle, a slim floating glass
- * mobile bottom dock with all 8 routes and a Framer Motion spring active pill,
- * and lazy-loaded triggers for CommandPalette (Ctrl+K), RandomPicker, and AddMediaModal.
+ * Houses primary media routes, utility links, theme toggle, a responsive floating glass
+ * bottom dock with all 8 routes (compact active-label pill on phones, full labeled dock
+ * on tablets) and a Framer Motion spring active pill, plus lazy-loaded triggers for
+ * CommandPalette (Ctrl+K), RandomPicker, and AddMediaModal.
  *
  * @packageDocumentation
  */
@@ -232,26 +233,29 @@ export function TopNav() {
         </div>
       </header>
 
-      {/* Mobile Floating Glass Bottom Dock */}
+      {/* Mobile & Tablet Floating Glass Bottom Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="border-border/80 bg-surface/92 fixed bottom-2.5 left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 shadow-xl backdrop-blur-xl will-change-transform lg:hidden"
+        className="border-border/80 bg-surface/92 fixed bottom-3 left-1/2 z-50 flex w-[calc(100vw-1rem)] max-w-[26rem] -translate-x-1/2 items-center justify-between gap-0.5 rounded-full border p-1.5 shadow-xl backdrop-blur-xl will-change-transform sm:w-auto sm:max-w-[calc(100vw-2rem)] sm:justify-center sm:gap-1 sm:p-1.5 md:bottom-4 md:gap-1 md:p-2 lg:hidden"
       >
         {FLOATING_DOCK_TABS.map(({ href, label, Icon, exact }) => {
           const active = exact ? pathname === "/" : isRouteActive(href)
           return (
             <span key={href} className="contents">
               {href === "/franchises" && (
-                <div className="bg-border mx-0.5 h-4 w-px shrink-0" aria-hidden="true" />
+                <div
+                  className="bg-border mx-0.5 h-5 w-px shrink-0 sm:mx-1 md:h-6"
+                  aria-hidden="true"
+                />
               )}
               <Link
                 href={href}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex h-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+                className={`relative flex h-10 shrink-0 items-center justify-center rounded-full transition-colors md:h-11 md:w-auto md:px-3 ${
                   active
-                    ? "text-primary px-2.5 font-semibold"
-                    : "text-muted hover:text-foreground w-8"
+                    ? "text-primary px-3 font-semibold sm:px-3.5"
+                    : "text-muted hover:text-foreground w-9 sm:w-10"
                 }`}
               >
                 {active && (
@@ -262,10 +266,10 @@ export function TopNav() {
                     className="bg-primary/15 pointer-events-none absolute inset-0 -z-10 rounded-full"
                   />
                 )}
-                <Icon sx={{ fontSize: 17 }} className="shrink-0" />
+                <Icon className="shrink-0 text-[19px]! sm:text-[20px]!" />
                 <span
-                  className={`overflow-hidden text-[11px] leading-none whitespace-nowrap transition-[max-width,opacity,margin] duration-200 ease-out ${
-                    active ? "ml-1 max-w-24 opacity-100" : "ml-0 max-w-0 opacity-0"
+                  className={`overflow-hidden text-xs leading-none whitespace-nowrap transition-[max-width,opacity,margin] duration-200 ease-out md:ml-1.5 md:max-w-28 md:text-[13px] md:opacity-100 ${
+                    active ? "ml-1.5 max-w-24 opacity-100" : "ml-0 max-w-0 opacity-0"
                   }`}
                 >
                   {label}

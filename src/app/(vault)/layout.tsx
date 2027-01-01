@@ -17,13 +17,13 @@ export default function VaultLayout({ children }: { children: React.ReactNode })
       <AutoSyncTrigger />
       <PullToRefresh />
       <TopNav />
-      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-20 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 sm:pt-8 md:pb-28 lg:px-8 lg:pb-16">
         {children}
       </main>
       <BackToTopButton />
       <Toaster
         position="bottom-right"
-        mobileOffset={{ bottom: 68 }}
+        mobileOffset={{ bottom: 80 }}
         toastOptions={{
           style: {
             background: "var(--color-surface)",
